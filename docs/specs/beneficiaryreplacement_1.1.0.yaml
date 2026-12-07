@@ -1,13 +1,13 @@
 openapi: 3.1.0
 info:
-  title: Annuity Beneficiary Data Exchange API
-  version: 1.0.0
+  title: Beneficiary Replacement API
+  version: 1.1.0
   description: |
-    Direction-neutral annuity event exchange specification intended for use by both
+    Direction-neutral annuity beneficiary replacement specification intended for use by both
     Distributors and Carriers.
 
     Any participant MAY act as sender by POSTing a BeneficiaryEventEnvelope to the
-    receiving party's /v1/accounts/beneficiary/events endpoint.
+    receiving party's /accounts/beneficiary/events endpoint.
 
     Supported event types are:
       - PROPOSED
@@ -32,7 +32,7 @@ info:
     name: IRI Digital First Specifications
     
 servers:
-  - url: https://{host}
+  - url: https://{host}/v1
     description: >
       Non-normative placeholder. The receiving participant's host is established
       through bilateral onboarding and is outside the scope of this specification.
@@ -40,7 +40,7 @@ servers:
       host:
         default: partner.example.com
 paths:
-  /v1/accounts/beneficiary/events:
+  /accounts/beneficiary/events:
     post:
       summary: Inbound Beneficiary Events
       description: >
@@ -67,6 +67,34 @@ paths:
         and validation of the submitted event and does not imply
         business acceptance of the beneficiary change.
 
+        Error and correlation semantics:
+
+          * The correlationId request header is optional. The receiver SHALL use
+            its value when supplied and SHALL generate a unique value when absent.
+            Every response SHALL include that value in the correlationId header.
+            Every HTTP error body SHALL include the same value in Error.correlationId.
+
+          * HTTP failures SHALL use Error with only beneficiary.transport.* codes
+            in code and validationErrors[].code. Business failures SHALL be
+            reported as REJECTED events, not HTTP errors, when evaluating a
+            PROPOSED event or independently originating a business outcome.
+            If a receiver cannot accept an inbound BOOKED or REJECTED event,
+            it SHALL return an HTTP transport error and SHALL NOT generate a
+            second REJECTED event about that inbound outcome message.
+            Message-delivery failures SHALL NOT be interpreted as reversing
+            the underlying business outcome represented by the inbound event.
+            If httpStatus is present in an HTTP error, it SHALL equal the
+            response status. isRetryable, when supplied, SHALL follow the
+            documented transport-code mapping.
+
+          * A REJECTED payload's rejection SHALL use Error with only
+            beneficiary.business.* codes in code and validationErrors[].code.
+            It SHALL omit httpStatus and SHALL include isRetryable: false because
+            rejection is a terminal business outcome. Validation paths SHALL be
+            RFC 6901 JSON Pointers rooted in the original submitted event envelope.
+            An embedded correlationId, when known, identifies the request that
+            initiated the work, not the delivery of the REJECTED event.
+
         Delivery semantics:
 
           * Delivery is at-least-once. Receivers SHALL de-duplicate on the
@@ -86,6 +114,8 @@ paths:
           * Ordering is not guaranteed. A receiver that receives a BOOKED or
             REJECTED event whose beneficiaryTransactionId is not known to it
             SHALL process the event as an independently originated event.
+            Trading partners SHALL establish an authoritative ordering and tie-resolution policy before exchange. 
+            processedTimestamp MAY support that policy but SHALL NOT, by itself, be assumed to provide a unique ordering.
 
           * replayOfEventId identifies a prior transmission that is being resent.
             A replay SHALL carry a new eventId and SHALL reference the original
@@ -97,8 +127,7 @@ paths:
             through the bilateral operational agreement.
       operationId: postBeneficiaryEvent
       parameters:
-        - $ref: '#/components/parameters/XApiVersion'
-        - $ref: '#/components/parameters/XCorrelationId'
+        - $ref: '#/components/parameters/CorrelationId'
       requestBody:
         required: true
         content:
@@ -190,25 +219,26 @@ paths:
                 value:
                   eventId: b2d0f9e7-5a63-49d1-8f2c-0e7a4b118d35
                   eventType: insurance.annuity.beneficiary.rejected.v1
-                  eventTimestamp: '2026-09-02T09:06:12Z'
+                  eventTimestamp: '2026-11-15T09:06:12Z'
                   senderParticipantId: '07654321'
                   receiverParticipantId: '01234567'
                   payload:
                     beneficiaryEventId: CAR-EVT-778102
-                    beneficiaryTransactionId: TXN-2026-09-01-000123
+                    beneficiaryTransactionId: TXN-2026-11-15-000999
                     beneficiaryEventType: REJECTED
                     sourceSystem: CARRIER
-                    processedTimestamp: '2026-09-02T09:05:59Z'
+                    processedTimestamp: '2026-11-15T09:05:59Z'
                     beneficiaryTypesInScope:
                       - PRIMARY
                     contract:
                       policyNumber: AN0012345678
                     rejection:
-                      rejectionCode: beneficiary.business.allocation-invalid
-                      rejectionMessage: PRIMARY allocations must total exactly 100.00 percent.
-                      timestamp: '2026-09-02T09:05:59Z'
-                      fieldErrors:
-                        - path: $.beneficiaries[1].allocationPercentage
+                      code: beneficiary.business.allocation-invalid
+                      message: PRIMARY allocations must total exactly 100.00 percent.
+                      timestamp: '2026-11-15T09:05:59Z'
+                      isRetryable: false
+                      validationErrors:
+                        - path: /payload/beneficiaries/1/allocationPercentage
                           code: beneficiary.business.allocation-invalid
                           message: PRIMARY allocations total 90.00 percent.
                     beneficiaries:
@@ -246,44 +276,25 @@ paths:
 
 components:
   parameters:
-    XApiVersion:
-      name: X-Api-Version
-      in: header
-      required: false
-      description: >
-        Full semantic version of this API specification within the /v1 contract.
-        Senders SHOULD include this header to convey the implemented specification
-        revision within the stable /v1 contract. This header identifies the API
-        specification revision and SHALL NOT change the eventType taxonomy.
-      schema:
-        type: string
-        pattern: '^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$'
-        maxLength: 32
-    XCorrelationId:
-      name: X-Correlation-Id
+    CorrelationId:
+      name: correlationId
       in: header
       required: false
       description: >
         Sender-assigned trace identifier for end-to-end request tracing.
-        When omitted the receiver SHALL generate a unique value and return it in the
-        X-Correlation-Id response header.
+        When omitted the receiver SHALL generate a unique value. The receiver SHALL
+        return the supplied or generated value in the correlationId header on every
+        response and in Error.correlationId for every HTTP error.
       schema:
         type: string
         maxLength: 100
   headers:
-    XApiVersion:
+    CorrelationId:
+      required: true
       description: >
-        API specification revision associated with this exchange within the stable
-        /v1 contract. When the request included X-Api-Version, the receiver SHOULD
-        echo that value.
-      schema:
-        type: string
-        pattern: '^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$'
-        maxLength: 32
-    XCorrelationId:
-      description: >
-        Echo of the inbound X-Correlation-Id request header, or a receiver-generated
-        value when the request did not carry one.
+        The receiver SHALL return this header on every response. Its value SHALL
+        equal the inbound correlationId request header, or a unique receiver-generated
+        value when absent. On HTTP errors it SHALL equal Error.correlationId.
       schema:
         type: string
         maxLength: 100
@@ -296,10 +307,8 @@ components:
     Accepted:
       description: Event accepted for processing
       headers:
-        X-Api-Version:
-          $ref: '#/components/headers/XApiVersion'
-        X-Correlation-Id:
-          $ref: '#/components/headers/XCorrelationId'
+        correlationId:
+          $ref: '#/components/headers/CorrelationId'
       content:
         application/json:
           schema:
@@ -314,96 +323,126 @@ components:
     BadRequest:
       description: Invalid request (envelope/schema/required fields)
       headers:
-        X-Api-Version:
-          $ref: '#/components/headers/XApiVersion'
-        X-Correlation-Id:
-          $ref: '#/components/headers/XCorrelationId'
+        correlationId:
+          $ref: '#/components/headers/CorrelationId'
       content:
         application/json:
           schema:
-            $ref: '#/components/schemas/ErrorResponse'
+            allOf:
+              - $ref: '#/components/schemas/Error'
+              - type: object
+                required:
+                  - correlationId
+          examples:
+            invalidRequest:
+              summary: Beneficiary envelope fails transport validation
+              value:
+                code: beneficiary.transport.invalid-request
+                message: eventType and payload.beneficiaryEventType are inconsistent.
+                correlationId: 3f2c9a1e-5b7d-4e8f-9a0b-1c2d3e4f5a6b
+                timestamp: '2026-11-18T14:32:05Z'
+                httpStatus: 400
+                isRetryable: false
+                validationErrors:
+                  - code: beneficiary.transport.invalid-request
+                    message: beneficiaryEventType SHALL correspond to eventType.
+                    path: /payload/beneficiaryEventType
     Unauthorized:
       description: Authentication required or failed
       headers:
-        X-Api-Version:
-          $ref: '#/components/headers/XApiVersion'
-        X-Correlation-Id:
-          $ref: '#/components/headers/XCorrelationId'
+        correlationId:
+          $ref: '#/components/headers/CorrelationId'
       content:
         application/json:
           schema:
-            $ref: '#/components/schemas/ErrorResponse'
+            allOf:
+              - $ref: '#/components/schemas/Error'
+              - type: object
+                required:
+                  - correlationId
     Forbidden:
       description: Authenticated but not permitted
       headers:
-        X-Api-Version:
-          $ref: '#/components/headers/XApiVersion'
-        X-Correlation-Id:
-          $ref: '#/components/headers/XCorrelationId'
+        correlationId:
+          $ref: '#/components/headers/CorrelationId'
       content:
         application/json:
           schema:
-            $ref: '#/components/schemas/ErrorResponse'
+            allOf:
+              - $ref: '#/components/schemas/Error'
+              - type: object
+                required:
+                  - correlationId
     Conflict:
       description: >
         Idempotency conflict. The eventId has already been accepted from this sender
         with a materially different payload. An exact redelivery returns 202 with the
         original acknowledgment rather than this response.
       headers:
-        X-Api-Version:
-          $ref: '#/components/headers/XApiVersion'
-        X-Correlation-Id:
-          $ref: '#/components/headers/XCorrelationId'
+        correlationId:
+          $ref: '#/components/headers/CorrelationId'
       content:
         application/json:
           schema:
-            $ref: '#/components/schemas/ErrorResponse'
+            allOf:
+              - $ref: '#/components/schemas/Error'
+              - type: object
+                required:
+                  - correlationId
     UnsupportedMediaType:
       description: Unsupported Content-Type
       headers:
-        X-Api-Version:
-          $ref: '#/components/headers/XApiVersion'
-        X-Correlation-Id:
-          $ref: '#/components/headers/XCorrelationId'
+        correlationId:
+          $ref: '#/components/headers/CorrelationId'
       content:
         application/json:
           schema:
-            $ref: '#/components/schemas/ErrorResponse'
+            allOf:
+              - $ref: '#/components/schemas/Error'
+              - type: object
+                required:
+                  - correlationId
     UnprocessableEntity:
       description: Request is syntactically valid but cannot be accepted for processing
       headers:
-        X-Api-Version:
-          $ref: '#/components/headers/XApiVersion'
-        X-Correlation-Id:
-          $ref: '#/components/headers/XCorrelationId'
+        correlationId:
+          $ref: '#/components/headers/CorrelationId'
       content:
         application/json:
           schema:
-            $ref: '#/components/schemas/ErrorResponse'
+            allOf:
+              - $ref: '#/components/schemas/Error'
+              - type: object
+                required:
+                  - correlationId
     TooManyRequests:
       description: Throttled. The sender SHOULD retry after the interval given in Retry-After.
       headers:
-        X-Api-Version:
-          $ref: '#/components/headers/XApiVersion'
-        X-Correlation-Id:
-          $ref: '#/components/headers/XCorrelationId'
+        correlationId:
+          $ref: '#/components/headers/CorrelationId'
         Retry-After:
           $ref: '#/components/headers/RetryAfter'
       content:
         application/json:
           schema:
-            $ref: '#/components/schemas/ErrorResponse'
+            allOf:
+              - $ref: '#/components/schemas/Error'
+              - type: object
+                required:
+                  - correlationId
     InternalServerError:
       description: Internal server error
       headers:
-        X-Api-Version:
-          $ref: '#/components/headers/XApiVersion'
-        X-Correlation-Id:
-          $ref: '#/components/headers/XCorrelationId'
+        correlationId:
+          $ref: '#/components/headers/CorrelationId'
       content:
         application/json:
           schema:
-            $ref: '#/components/schemas/ErrorResponse'
+            allOf:
+              - $ref: '#/components/schemas/Error'
+              - type: object
+                required:
+                  - correlationId
   schemas:
     EventEnvelopeBase:
       type: object
@@ -440,21 +479,26 @@ components:
           minLength: 8
           maxLength: 8
           pattern: '^[0-9]{8}$'
-          description: Trading partner identifier of the sending organization. For NSCC participants, this value SHALL be the firm's NSCC Participant Number.
+          description: >
+            Unique identifier for the carrier or distributor sending this event. NSCC participant ID. 
+            The receiver SHALL establish the caller’s identity from validated authentication credentials and trusted authorization configuration. 
+            The receiver SHALL verify that the caller is authorized to act for senderParticipantId, submit the specified event type, and exchange data for the identified contract.
         receiverParticipantId:
           type: string
           minLength: 8
           maxLength: 8
           pattern: '^[0-9]{8}$'
-          description: Unique identifier for the carrier or distributor receiving this event. NSCC or DTCC participant ID.
+          description: Unique identifier for the carrier or distributor receiving this event. NSCC participant ID.
         replayOfEventId:
           type: string
           format: uuid
           maxLength: 36
           description: >
             Reference to the eventId of the original transmission when this message is a
-            replay. A replay SHALL carry a new eventId. Receivers SHALL treat a replay as a
-            duplicate of the referenced event when that event was already applied.
+            replay. A replay SHALL carry a new eventId. 
+            A replay SHALL preserve the original eventType, senderParticipantId, receiverParticipantId, and payload. 
+            Only eventId, eventTimestamp, replayOfEventId, and HTTP tracing metadata MAY differ.
+            When the referenced delivery has already been accepted, whether processing is pending or complete, the receiver SHALL NOT initiate duplicate business processing.
         payload:
           type: object
           description: Domain-specific payload containing business data. Concrete shape is defined by domain-specific envelopes (e.g., BeneficiaryEvent).
@@ -549,9 +593,15 @@ components:
             of a previously submitted PROPOSED event, the same
             beneficiaryTransactionId SHALL be used to correlate
             the related events.
-            For independently originated BOOKED events that are not
-            associated with a prior PROPOSED event, the sender SHALL
-            assign a unique beneficiaryTransactionId.
+            For independently originated BOOKED or REJECTED events that
+            are not associated with a prior PROPOSED event, the sender
+            SHALL assign a unique beneficiaryTransactionId.
+            Uniqueness SHALL be enforced within the correlation namespace
+            (senderParticipantId, contract.policyNumber).
+            Distinct independently originated transactions within that
+            namespace SHALL use distinct beneficiaryTransactionId values.
+            After a terminal REJECTED outcome, a corrected re-submission
+            SHALL use a new beneficiaryTransactionId.
         beneficiaryEventType:
           type: string
           enum:
@@ -595,6 +645,12 @@ components:
             Every beneficiaries[].beneficiaryType SHALL appear in this array. A receiver
             SHALL reject an event containing a beneficiary whose type is not in scope,
             using beneficiary.business.invalid-beneficiary.
+
+            This scope-membership validation SHALL apply to PROPOSED and BOOKED
+            events. On REJECTED events, beneficiaries are optional echo data for
+            audit and reconciliation; receivers SHALL NOT issue a new business
+            rejection solely because echoed beneficiaries do not satisfy this
+            scope-membership rule.
 
             A type listed in scope with no corresponding entry in beneficiaries means all
             existing designations of that type are removed. Types not listed remain unchanged.
@@ -687,6 +743,11 @@ components:
             The beneficiaries array, when present,
             echoes the rejected submission as received and SHALL NOT be interpreted as
             the carrier's current designations of record.
+            Echoed REJECTED beneficiaries are informational and MAY reflect the
+            values that caused rejection. Receivers SHALL NOT apply PROPOSED/BOOKED
+            business-validation outcomes (including allocation-total, relationship-
+            eligibility, or scope-membership checks) to echoed REJECTED data as a
+            basis for generating another business rejection.
           required:
             - rejection
           properties:
@@ -696,8 +757,14 @@ components:
                 - REJECTED
               description: Discriminator value for REJECTED event type.
             rejection:
-              $ref: '#/components/schemas/RejectionDetails'
-              description: Rejection details including code, message, and field-level errors.
+              $ref: '#/components/schemas/Error'
+              description: >
+                Terminal business rejection. code and validationErrors[].code SHALL
+                use only beneficiary.business.* codes documented in
+                BeneficiaryBusinessErrorCode; transport codes SHALL NOT appear here.
+                httpStatus SHALL be omitted and isRetryable SHALL be present and false.
+                validationErrors[].path, when present, SHALL be an RFC 6901 JSON
+                Pointer rooted in the original submitted event envelope.
 
     RequestorContext:
       type: object
@@ -732,6 +799,11 @@ components:
             - COURT_ORDER
             - GUARDIANSHIP
             - OTHER
+        authorityTypeOtherDescription:
+          type: string
+          minLength: 1
+          maxLength: 180
+          description: Description of the authority. Required when authorityType is OTHER.
         authorityReference:
           type: string
           maxLength: 64
@@ -756,6 +828,11 @@ components:
             - API
             - THIRD_PARTY_PLATFORM
             - OTHER
+        submissionChannelOtherDescription:
+          type: string
+          minLength: 1
+          maxLength: 180
+          description: Description of the originating channel. Required when submissionChannel is OTHER.
         requestedByPartyId:
           type: string
           maxLength: 64
@@ -764,6 +841,24 @@ components:
             advisor ID, customer ID). Sender-assigned and opaque to the receiver.
 
       allOf:
+        - if:
+            required:
+              - authorityType
+            properties:
+              authorityType:
+                const: OTHER
+          then:
+            required:
+              - authorityTypeOtherDescription
+        - if:
+            required:
+              - submissionChannel
+            properties:
+              submissionChannel:
+                const: OTHER
+          then:
+            required:
+              - submissionChannelOtherDescription
         - if:
             properties:
               requestorRole:
@@ -784,73 +879,6 @@ components:
             required:
               - authorityType
               - authorityReference
-
-    RejectionDetails:
-      type: object
-      additionalProperties: false
-      required:
-        - rejectionCode
-        - rejectionMessage
-      properties:
-        rejectionCode:
-          $ref: '#/components/schemas/BeneficiaryBusinessErrorCode'
-          description: >
-            Business error code classifying the rejection reason. Transport codes in the
-            beneficiary.transport.* family SHALL NOT appear here; a rejection is always a
-            terminal business outcome and is not retryable without correction.
-            beneficiary.business.other SHALL be used only when no more specific
-            standard business rejection code accurately applies.
-        rejectionMessage:
-          type: string
-          maxLength: 500
-          description: Human-readable rejection message explaining why the beneficiary change was not accepted.
-        userMessage:
-          type: string
-          maxLength: 500
-          description: Safe, user-friendly message suitable for display to end users.
-        timestamp:
-          type: string
-          format: date-time
-          description: Time when the rejection was determined (UTC, ISO-8601 with 'Z' suffix).
-        fieldErrors:
-          type: array
-          description: Optional array of field-level validation errors encountered during processing.
-          items:
-            $ref: '#/components/schemas/BusinessFieldError'
-
-    BusinessFieldError:
-      type: object
-      additionalProperties: false
-      required:
-        - code
-        - message
-      properties:
-        path:
-          type: string
-          description: Optional JSONPath-like pointer identifying the field with an error (e.g., $.beneficiaries[0].allocationPercentage), when applicable.
-        code:
-          $ref: '#/components/schemas/BeneficiaryBusinessErrorCode'
-          description: Structured business error code for this field error.
-        message:
-          type: string
-          description: Descriptive error message for this field.
-
-    TransportFieldError:
-      type: object
-      additionalProperties: false
-      required:
-        - code
-        - message
-      properties:
-        path:
-          type: string
-          description: Optional JSONPath-like pointer identifying the field with an error (e.g., $.payload.beneficiaryEventType), when applicable.
-        code:
-          $ref: '#/components/schemas/BeneficiaryTransportErrorCode'
-          description: Structured transport error code for this field error.
-        message:
-          type: string
-          description: Descriptive error message for this field.
 
     Contract:
       type: object
@@ -900,6 +928,9 @@ components:
             SELF, ALL_RELATIONSHIPS_ACCEPTABLE and ALL_BUT_SELF are retained for DTCC
             alignment but are product-eligibility rule codes. They SHALL NOT be sent on a
             beneficiary designation; receivers SHALL reject them with beneficiary.business.invalid-relationship.
+            For beneficiaries echoed on REJECTED events, these values MAY appear as
+            part of the rejected input and SHALL NOT, by themselves, trigger a new
+            business rejection of the REJECTED event message.
           enum:
           - PARENT
           - CHILD
@@ -951,10 +982,11 @@ components:
           - SELF
           - ALL_RELATIONSHIPS_ACCEPTABLE
           - ALL_BUT_SELF
-        relationshipDescription:
+        relationshipTypeOtherDescription:
           type: string
+          minLength: 1
           maxLength: 180
-          description: Free-form description of relationship. Required when relationshipType is OTHER or OTHER_FAMILY. 
+          description: Free-form description of relationship. Required when relationshipType is OTHER or OTHER_FAMILY.
         designationSuccessionType:
           type: string
           enum:
@@ -966,7 +998,10 @@ components:
           minimum: 0
           maximum: 100
           multipleOf: 0.01
-          description: Percentage of contract value allocated to this beneficiary. Allocation percentages for all beneficiaries of the same beneficiaryType SHALL sum to exactly 100.00
+          description: >
+            Percentage of contract value allocated to this beneficiary. 
+            Allocation percentages for all beneficiaries of the same beneficiaryType SHALL sum to exactly 100.00
+            The total-allocation requirement SHALL NOT apply to data echoed in a REJECTED event.
         isIrrevocable:
           type: boolean
           description: Indicates whether this beneficiary designation is irrevocable (cannot be changed without beneficiary consent).
@@ -982,16 +1017,26 @@ components:
           description: Optional mailing or residential address for the beneficiary.
         phones:
           type: array
-          description: Optional array of phone numbers for the beneficiary.
+          description: >
+            Optional array of phone numbers for the beneficiary.
+            Supported cardinality and any restrictions by contact type SHALL be established through bilateral onboarding. 
+            Senders SHALL conform to those agreed limits. A receiver SHALL NOT silently discard entries exceeding its supported capacity. 
+            Handling of excess entries, including rejection or an agreed selection rule, SHALL be established through bilateral onboarding.
           items:
             $ref: '#/components/schemas/Phone'
         emails:
           type: array
-          description: Optional array of email addresses for the beneficiary.
+          description: >
+            Optional array of email addresses for the beneficiary.
+            Supported cardinality and any restrictions by contact type SHALL be established through bilateral onboarding. 
+            Senders SHALL conform to those agreed limits. A receiver SHALL NOT silently discard entries exceeding its supported capacity. 
+            Handling of excess entries, including rejection or an agreed selection rule, SHALL be established through bilateral onboarding.
           items:
             $ref: '#/components/schemas/Email'
       allOf:
         - if:
+            required:
+              - relationshipType
             properties:
               relationshipType:
                 enum:
@@ -999,7 +1044,7 @@ components:
                   - OTHER_FAMILY
           then:
             required:
-              - relationshipDescription
+              - relationshipTypeOtherDescription
 
     BeneficiaryName:
       type: object
@@ -1009,6 +1054,22 @@ components:
         Either firstName and lastName SHALL be provided for an individual,
         or entityName SHALL be provided for an entity beneficiary.
         Individual and entity naming formats are mutually exclusive.
+        
+        Senders SHOULD provide each individual beneficiary as a separate
+        beneficiary record whenever individual beneficiary information is
+        available.
+
+        Some legacy recordkeeping or carrier administration systems may
+        represent a beneficiary designation using a collective description
+        such as "All My Children", "Grandchildren", "On File"
+        or similar class-based beneficiary designations. In such cases,
+        the collective designation MAY be transmitted using the individual
+        name fields or entityName field according to bilateral trading-partner
+        agreement and source-system limitations.
+
+        Receivers SHOULD NOT assume that firstName and lastName always
+        represent a legally identified individual beneficiary.
+        
       properties:
         firstName:
           type: string
@@ -1042,8 +1103,19 @@ components:
         - required:
             - firstName
             - lastName
+          not:
+            required:
+              - entityName
         - required:
             - entityName
+          not:
+            anyOf:
+              - required:
+                  - firstName
+              - required:
+                  - middleName
+              - required:
+                  - lastName
 
     Address:
       type: object
@@ -1157,6 +1229,11 @@ components:
             - UNKNOWN
             - OTHER
           description: Type or purpose of the phone number.
+        phoneTypeOtherDescription:
+          type: string
+          minLength: 1
+          maxLength: 180
+          description: Description of the phone type. Required when phoneType is OTHER.
         countryCode:
           type: string
           pattern: '^\+?[0-9]{1,3}$'
@@ -1191,6 +1268,16 @@ components:
           type: string
           pattern: '^[A-Za-z0-9._-]{1,100}$'
           description: Optional unique identifier for this phone record.
+      allOf:
+        - if:
+            required:
+              - phoneType
+            properties:
+              phoneType:
+                const: OTHER
+          then:
+            required:
+              - phoneTypeOtherDescription
 
     Email:
       type: object
@@ -1214,6 +1301,11 @@ components:
             - CUSTOMERSERVICE
             - OTHER
           description: Type or purpose of the email address.
+        emailTypeOtherDescription:
+          type: string
+          minLength: 1
+          maxLength: 180
+          description: Description of the email type. Required when emailType is OTHER.
         emailAddress:
           type: string
           format: email
@@ -1225,6 +1317,16 @@ components:
           type: string
           pattern: '^[A-Za-z0-9._-]{1,100}$'
           description: Optional unique identifier for this email record.
+      allOf:
+        - if:
+            required:
+              - emailType
+            properties:
+              emailType:
+                const: OTHER
+          then:
+            required:
+              - emailTypeOtherDescription
 
     EventAck:
       type: object
@@ -1249,55 +1351,144 @@ components:
           format: date-time
           description: Timestamp when the event was received by the system (UTC, ISO-8601 with 'Z' suffix).
 
-    ErrorResponse:
+    Error:
       type: object
-      additionalProperties: false
+      description: |
+        Clients decide how to react from the HTTP status (or, for an
+        embedded error, from `isRetryable`), and use `code` for specific
+        handling. Clients MUST ignore properties they do not recognize.
+
+        `message`, `userMessage`, and `validationErrors` MUST NOT contain
+        stack traces, credentials, or the values of sensitive fields such
+        as tax IDs or dates of birth; identify the field by `path` instead.
       required:
-        - httpStatus
         - code
         - message
+        - timestamp
       properties:
-        httpStatus:
-          type: integer
-          description: HTTP status code associated with this error.
-          minimum: 400
-          maximum: 599
         code:
-          $ref: '#/components/schemas/BeneficiaryTransportErrorCode'
-          description: >
-            Transport error code describing why the request failed. Business rejection
-            codes in the beneficiary.business.* family are never returned here; a business
-            rejection is delivered as a REJECTED event, not as an HTTP error.
-        retryable:
-          type: boolean
-          description: >
-            Indicates whether the sender may retry the identical request. True for
-            beneficiary.transport.rate-limited and beneficiary.transport.internal-error;
-            false for all other transport codes.
+          type: string
+          pattern: '^[a-z][a-z0-9_-]*\.[a-z][a-z0-9_-]*\.[a-z][a-z0-9_-]*$'
+          maxLength: 100
+          description: |
+            Machine-readable error identifier, `domain.category.subcategory`,
+            for example `fundtransfer.business.insufficient-funds`. Lowercase
+            letters, digits, hyphens, and underscores. Each specification
+            documents the codes it returns. A published code keeps its
+            meaning, so clients may switch on it; they must still handle
+            codes they do not know by HTTP status.
+          examples:
+            - fundtransfer.validation.invalid-request
+        message:
+          type: string
+          minLength: 1
+          description: |
+            Developer-facing explanation of what went wrong and, when known,
+            what to change. For logs and support, not for display to end
+            users, and not for program logic.
+          examples:
+            - transferAmount is required.
+        userMessage:
+          type: string
+          minLength: 1
+          description: |
+            Optional. Plain-language text a portal or app may show its end
+            user. No codes, field names, or internal details. Generic text
+            ("We could not complete your request. Please try again later.")
+            is fine when the problem is not the end user's to fix. If absent,
+            clients should show their own generic message.
+          examples:
+            - Some of the information you entered needs to be corrected.
+        correlationId:
+          type: string
+          description: |
+            The value of the request's correlation header, or a value the
+            server generated if the caller sent none. Required in HTTP error
+            responses. In an embedded error, the correlation ID of the
+            request that started the work, if there was one.
+          examples:
+            - 3f2c9a1e-5b7d-4e8f-9a0b-1c2d3e4f5a6b
         timestamp:
           type: string
           format: date-time
-          description: Time when the error occurred.
-        message:
-          type: string
-          description: Technical diagnostic message intended for developers and support teams.
-        userMessage:
-          type: string
-          description: Safe, user-friendly message suitable for display to end users.
-        correlationId:
-          type: string
-          description: Carries forward the inbound request's correlation ID header to enable end-to-end traceability.
+          description: When the error was detected, in UTC (RFC 3339, ending in `Z`).
+          examples:
+            - '2026-10-07T14:32:05Z'
+        httpStatus:
+          type: integer
+          minimum: 400
+          maximum: 599
+          description: |
+            Optional copy of the HTTP response status, for logs and for
+            systems that forward the body without the status line. If
+            present it MUST equal the response status, and the response
+            status wins if they differ. Omit it in embedded errors, which
+            have no HTTP status.
+          examples:
+            - 400
+        isRetryable:
+          type: boolean
+          description: |
+            Whether sending the identical request again may succeed. If
+            absent, follow HTTP conventions: retry 429 and 503 after
+            `Retry-After`, and do not retry other 4xx. A 5xx on a request
+            that is not idempotent (such as a POST that moves money) may
+            have taken effect, so check the resource's status before
+            resubmitting.
         validationErrors:
           type: array
-          description: Array describing field-level transport or envelope validation failures. Each entry SHALL include a path, code, and message.
+          minItems: 1
+          description: |
+            The individual problems behind this error, such as each invalid
+            field or failed business rule. Omit when there is only the
+            top-level error. Entries do not nest, and they never change the
+            HTTP status: the top-level `code` describes the failure as a
+            whole.
           items:
-            $ref: '#/components/schemas/TransportFieldError'
+            $ref: '#/components/schemas/ValidationError'
+
+    ValidationError:
+      type: object
+      description: One specific problem within an `Error`.
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+          pattern: '^[a-z][a-z0-9_-]*\.[a-z][a-z0-9_-]*\.[a-z][a-z0-9_-]*$'
+          maxLength: 100
+          description: Machine-readable identifier for this problem, in the same format as `Error.code`.
+          examples:
+            - fundtransfer.validation.required
+        message:
+          type: string
+          minLength: 1
+          description: Developer-facing explanation of this problem.
+          examples:
+            - transferAmount is required.
+        userMessage:
+          type: string
+          minLength: 1
+          description: Optional end-user text for this problem, suitable for showing next to the related input.
+          examples:
+            - Enter an amount to transfer.
+        path:
+          type: string
+          description: |
+            JSON Pointer (RFC 6901) to the field in the request body, such as
+            `/owners/0/taxId`. Omit when the problem is not tied to one
+            field.
+          examples:
+            - /transferAmount
 
     BeneficiaryTransportErrorCode:
       type: string
       description: >
-        Transport and envelope error codes. Returned only in ErrorResponse.code and in
-        TransportFieldError.code within ErrorResponse.validationErrors. Status and retry mapping:
+        Documentation catalog of transport and envelope error codes; not a constraint
+        on the shared Error schema. These codes SHALL appear only in HTTP Error.code
+        and Error.validationErrors[].code, never in a REJECTED rejection object.
+        Status and retry mapping (isRetryable when supplied):
           beneficiary.transport.invalid-request -> 400, not retryable
           beneficiary.transport.unauthorized -> 401, not retryable
           beneficiary.transport.forbidden -> 403, not retryable
@@ -1321,12 +1512,15 @@ components:
     BeneficiaryBusinessErrorCode:
       type: string
       description: >
-        Business rule error codes. Carried only in RejectionDetails.rejectionCode and in
-        BusinessFieldError.code within a REJECTED event. All business codes are terminal; the
-        sender SHALL correct the request rather than retry it unchanged.
+        Documentation catalog of business rule error codes; not a constraint on the
+        shared Error schema. These codes SHALL appear only in rejection.code and
+        rejection.validationErrors[].code within a REJECTED event, never in HTTP
+        errors. All business codes are terminal; rejection.isRetryable SHALL be
+        present and false, and rejection.httpStatus SHALL be omitted. The sender
+        SHALL correct the request rather than retry it unchanged.
         beneficiary.business.other is a constrained fallback and SHALL be used only
         when no existing standard business code accurately describes the rejection.
-        When beneficiary.business.other is used, rejectionMessage SHALL describe the
+        When beneficiary.business.other is used, rejection.message SHALL describe the
         specific business reason, and repeated use SHOULD trigger governance review
         for a more specific standard code.
       enum:
@@ -1339,11 +1533,3 @@ components:
         - beneficiary.business.irrevocable-constraint
         - beneficiary.business.other
 
-    BeneficiaryErrorCode:
-      description: >
-        Union of the transport and business error vocabularies, used where a field error
-        may originate from either context. Codes use structured dotted identifiers:
-        beneficiary.transport.* for transport/envelope and beneficiary.business.* for business rules.
-      oneOf:
-        - $ref: '#/components/schemas/BeneficiaryTransportErrorCode'
-        - $ref: '#/components/schemas/BeneficiaryBusinessErrorCode'
