@@ -1,0 +1,2351 @@
+openapi: 3.1.0
+info:
+  title: Withdrawal Quote API
+  version: 3.0.0
+  description: >
+    A single, standardized **POST** quote endpoint for withdrawal transactions.
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+paths:
+  /v3/policies/{policyNumber}/withdrawals/full-surrenders/quote:
+    post:
+      operationId: calculateFullSurrenderQuote
+      tags:
+        - Withdrawal Quote
+      description: >
+        Calculate a withdrawal quote for a full surrender transaction.
+        This is a synchronous compute action.
+      parameters:
+        - $ref: '#/components/parameters/CorrelationIdHeader'
+        - $ref: '#/components/parameters/PolicyNumber'
+        - $ref: '#/components/parameters/AssociatedFirmId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FullSurrenderQuoteRequest'
+            examples:
+              FullSurrenderQuoteRequest_Example:
+                summary: Full Surrender Quote compute request
+                value:
+                  effectiveDate: '2026-01-16'
+                  nsccParticipantId: 'NSCC999'
+                  cusip: '0275IFOW4'
+                  producer:
+                    producerNumber: 'PROD999'
+                    npn: '9876543210'
+                    crdNumber: '1234567890'
+                  transactionAmount:
+                    disbursementType: 'GROSS'
+                    disbursementPaymentForm: 'EFT'
+                  payeesOrBeneficiaries:
+                    - paymentForm: 'EFT'
+                      allocationPercentage: 100
+                      party:
+                        firstName: 'Taylor'
+                        middleName: 'A'
+                        lastName: 'Johnson'
+                        type: 'INDIVIDUAL'
+                        taxId: '123456789'
+                      bank:
+                        bankId: 'Bank_FS'
+                        nameOnAccount: 'Taylor Johnson'
+                        accountStatus: 'ACTIVE_BANK_ACCOUNT'
+                        accountType: 'CHECKING'
+                        accountNumber: '9876543210'
+                        routingNumber: '987654321'
+                        branchName: 'Central Branch'
+                  parties:
+                    - taxId: '123456789'
+                      firstName: 'Taylor'
+                      middleName: 'A'
+                      lastName: 'Johnson'
+                      type: INDIVIDUAL
+                      relationships:
+                        - OWNER
+                      paymentForm: 'EFT'
+                      allocationPercentage: 100
+                      bank:
+                        bankId: 'Bank_FS'
+                        nameOnAccount: 'Taylor Johnson'
+                        accountStatus: 'ACTIVE_BANK_ACCOUNT'
+                        accountType: 'CHECKING'
+                        accountNumber: '9876543210'
+                        routingNumber: '987654321'
+                        branchName: 'Central Branch'
+                      address:
+                        addressId: 'Addr_FS'
+                        addressType: 'RESIDENCE'
+                        addressLine1: '200 Main St'
+                        city: 'New York'
+                        state: 'NY'
+                        zipCode: '10001'
+                        country: 'US'
+                  forms:
+                    - documentControlNumber: "10001"
+                      name: "Original Application"
+                      number: "APP-2025-01"
+      responses:
+        '200':
+          description: Withdrawal quote calculated successfully.
+          headers:
+            correlationId:
+              $ref: '#/components/headers/correlationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FullSurrenderQuoteResponse'
+              examples:
+                FullSurrenderResponse:
+                  summary: Full Surrender Quote Response
+                  value:
+                    status: 'SUCCESS'
+                    policyNumber: 'POL123456789'
+                    effectiveDate: '2026-01-16'
+                    cusip: '0275IFOW4'
+                    warnings:
+                      - code: 'warning.commissionableEvent'
+                        type: 'WARNING'
+                        message: 'May trigger a commission chargeback if contract/premium has not been in force long enough.'
+                    freeWithdrawalAmount: 1000.00
+                    remainingFreeWithdrawalAmount: 500.00
+                    tenPercentOfPurchasePayments: 10000.00
+                    freeAmountGain: 120.00
+                    freeAmountPremium: 300.00
+                    transactionAmount:
+                      appliedAmount: 5000.00
+                      taxableAmount: 1200.00
+                      totalChargeAmount: 50.00
+                      totalTaxWithheldAmount: 100.00
+                      netPaymentAmount: 4850.00
+                      disbursementType: 'GROSS'
+                      disbursementPaymentForm: 'EFT'
+                      grossPaymentAmount: 5000.00
+                      cashSurrenderValue: 25000.00
+                      accumulatedCashValue: 18000.00
+                      grossCashValueAmount: 25000.00
+                    charges:
+                      - chargeType: 'SURRENDER_CHARGE'
+                        chargeAmount: 50.00
+                        chargeCategory: 'FEE'
+                        isChargeWaived: false
+                        chargeWaiverReason: 'NONE'
+                        isMvaApplied: false
+                    taxWithheldAmounts:
+                      - taxId: '123456789'
+                        taxWithholdingType: 'FEDERAL'
+                        withholdAmount: 100.00
+                        withheldTaxableAmount: 1200.00
+                    payeesOrBeneficiaries:
+                      - taxId: '123456789'
+                        paymentForm: 'EFT'
+                        allocationPercentage: 100
+                        disbursementAmount: 4850.00
+                    taxQualification:
+                      isTefraApplicable: true
+                      isTemraApplicable: true
+                      tefraValue: 100.00
+                      temraValue: 100.00
+                      isIrc72qPenaltyApplied: false
+                      taxablePortionRule: 'LIFO'
+                    parties:
+                      - taxId: '123456789'
+                        firstName: 'Taylor'
+                        middleName: 'A'
+                        lastName: 'Johnson'
+                        type: INDIVIDUAL
+                        relationships:
+                          - OWNER
+                        paymentForm: 'EFT'
+                        allocationPercentage: 100
+        '400': { $ref: '#/components/responses/BadRequestError' }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '403': { $ref: '#/components/responses/ForbiddenError' }
+        '404': { $ref: '#/components/responses/NotFoundError' }
+        '405': { $ref: '#/components/responses/MethodNotAllowedError' }
+        '406': { $ref: '#/components/responses/NotAcceptableError' }
+        '409': { $ref: '#/components/responses/ConflictError' }
+        '413': { $ref: '#/components/responses/PayloadTooLargeError' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaTypeError' }
+        '422': { $ref: '#/components/responses/UnprocessableEntityError' }
+        '429': { $ref: '#/components/responses/TooManyRequestsError' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+        '502': { $ref: '#/components/responses/BadGatewayError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailableError' }
+        '504': { $ref: '#/components/responses/GatewayTimeoutError' }
+
+  /v3/policies/{policyNumber}/withdrawals/one-time-partials/quote:
+    post:
+      operationId: calculateOneTimePartialWithdrawalQuote
+      tags: [Withdrawal Quote]
+      description: >
+        Calculate a quote for a one-time partial withdrawal
+        (including RMD when transactionSubType is `RMD`).
+
+        When transactionSubType=RMD, the request must include
+        rmdInfo. For all other transactionSubType values,
+        rmdInfo must be omitted.
+      parameters:
+        - $ref: '#/components/parameters/CorrelationIdHeader'
+        - $ref: '#/components/parameters/PolicyNumber'
+        - $ref: '#/components/parameters/TransactionSubType'
+        - $ref: '#/components/parameters/AssociatedFirmId'
+      x-business-rule:
+        rmd:
+          when:
+            transactionSubType: RMD
+          require:
+            - $.rmdInfo
+          description: rmdInfo must be supplied when transactionSubType is RMD.
+        nonRmd:
+          when:
+            transactionSubType:
+              not:
+                in: [RMD]
+          constraints:
+            - name: "forbid-rmdInfo-when-not-RMD"
+              description: rmdInfo must not be supplied when transactionSubType is not RMD.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OneTimePartialWithdrawalQuoteRequest'
+            examples:
+              PartialWithdrawalQuoteRequest_RMD:
+                summary: Partial one-time withdrawal (RMD) quote compute request
+                value:
+                  effectiveDate: '2026-01-16'
+                  nsccParticipantId: 'NSCC888'
+                  cusip: '0275IFOW4'
+                  producer:
+                    producerNumber: 'PROD888'
+                    npn: '1111111111'
+                    crdNumber: '2222222222'
+                  transactionAmount:
+                    requestedAmount: 750.00
+                    amountType: 'AMOUNT'
+                    disbursementType: 'GROSS'
+                    disbursementPaymentForm: 'ACH'
+                  allocationOption: 'PRORATA'
+                  fundDistributions:
+                    - fundId: 'FUND-RMD1'
+                      fundName: 'Balanced Fund'
+                      totalFundValue: null
+                      requestedAmount: null
+                    - fundId: 'FUND-RMD2'
+                      fundName: 'Equity Fund'
+                      totalFundValue: null
+                      requestedAmount: null
+                  rmdInfo:
+                    rmdTaxYear: 2026
+                    rmdAgeAtDistribution: 72
+                    rmdSpouseDoB: '1955-01-01'
+                    rmdRequestedAmount: 750.00
+                    rmdCalculationMethod: 'UNIFORM_LIFETIME_TABLE'
+                    rmdPriorYearEndValue: 80000.00
+                  payeesOrBeneficiaries:
+                    - paymentForm: 'ACH'
+                      allocationPercentage: 100.00
+                      party:
+                        taxId: '123456789'
+                        firstName: 'Morgan'
+                        middleName: 'B'
+                        lastName: 'Lee'
+                        type: INDIVIDUAL
+                      bank:
+                        bankId: 'Bank_RMD'
+                        nameOnAccount: 'Morgan Lee'
+                        accountStatus: 'ACTIVE_BANK_ACCOUNT'
+                        accountType: 'CHECKING'
+                        accountNumber: '123123123'
+                        routingNumber: '321321321'
+                        branchName: 'Downtown Branch'
+                  parties:
+                    - taxId: '123456789'
+                      firstName: 'Morgan'
+                      middleName: 'B'
+                      lastName: 'Lee'
+                      type: INDIVIDUAL
+                      relationships:
+                        - OWNER
+                      paymentForm: 'ACH'
+                      allocationPercentage: 100
+                      bank:
+                        bankId: 'Bank_RMD'
+                        nameOnAccount: 'Morgan Lee'
+                        accountStatus: 'ACTIVE_BANK_ACCOUNT'
+                        accountType: 'CHECKING'
+                        accountNumber: '123123123'
+                        routingNumber: '321321321'
+                        branchName: 'Downtown Branch'
+                      address:
+                        addressId: 'Addr_RMD'
+                        addressType: 'RESIDENCE'
+                        addressLine1: '300 Elm St'
+                        city: 'Chicago'
+                        state: 'IL'
+                        zipCode: '60601'
+                        country: 'US'
+                  taxWithholdingInstructions:
+                    - party:
+                        taxId: '123456789'
+                        firstName: 'Morgan'
+                        middleName: 'B'
+                        lastName: 'Lee'
+                        type: INDIVIDUAL
+                      taxWithholdingType: 'FEDERAL'
+                      taxRateToUse: 'USE_VALUES_ENTERED'
+                      filingStatus: 'SINGLE'
+                      dollar: 15.00
+                  charges:
+                    - chargeType: 'WITHDRAWAL_CHARGE'
+                      isChargeWaived: false
+                  forms:
+                    - documentControlNumber: "10001"
+                      name: "Original Application"
+                      number: "APP-2025-01"
+
+              OneTimePartialWithdrawalQuoteNonRMD_Example:
+                  summary: Partial Withdrawal non-RMD subtype (specified-withdrawal)
+                  value:
+                    effectiveDate: '2025-04-01'
+                    nsccParticipantId: 'NSCC777'
+                    cusip: '0275IFOW4'
+                    producer:
+                      producerNumber: 'PROD777'
+                      npn: '3333333333'
+                      crdNumber: '4444444444'
+                    transactionAmount:
+                      requestedAmount: 1000
+                      amountType: 'AMOUNT'
+                      disbursementType: 'GROSS'
+                      disbursementPaymentForm: 'CHECK'
+                    allocationOption: 'SPECIFIED_FUNDS'
+                    fundDistributions:
+                      - fundId: 'FUND-NRMD1'
+                        fundName: 'Income Fund'
+                        totalFundValue: 4000
+                        requestedAmount: 1000
+                    payeesOrBeneficiaries:
+                      - paymentForm: 'CHECK'
+                        allocationPercentage: 100.00
+                        party:
+                          taxId: '123456789'
+                          firstName: 'Jordan'
+                          middleName: 'C'
+                          lastName: 'Kim'
+                          type: INDIVIDUAL
+                        address:
+                          addressId: 'Addr_NRMD'
+                          addressType: 'RESIDENCE'
+                          addressLine1: '400 Oak St'
+                          addressLine2: 'Apt 2'
+                          addressLine3: 'Bldg B'
+                          addressLine4: 'Floor 3'
+                          addressLine5: 'Attention: Client Services'
+                          city: 'San Francisco'
+                          state: 'CA'
+                          zipCode: '94102'
+                          zipCodeExtension: '5555'
+                          country: 'US'
+                    parties:
+                      - taxId: '123456789'
+                        firstName: 'Jordan'
+                        middleName: 'C'
+                        lastName: 'Kim'
+                        type: INDIVIDUAL
+                        relationships:
+                          - OWNER
+                        paymentForm: 'CHECK'
+                        allocationPercentage: 100
+                        bank:
+                          bankId: 'Bank_NRMD'
+                          nameOnAccount: 'Jordan Kim'
+                          accountStatus: 'ACTIVE_BANK_ACCOUNT'
+                          accountType: 'CHECKING'
+                          accountNumber: '555666777'
+                          routingNumber: '111222333'
+                          branchName: 'Uptown Branch'
+                        address:
+                          addressId: 'Addr_NRMD'
+                          addressType: 'RESIDENCE'
+                          addressLine1: '400 Oak St'
+                          addressLine2: 'Apt 2'
+                          addressLine3: 'Bldg B'
+                          addressLine4: 'Floor 3'
+                          addressLine5: 'Attention: Client Services'
+                          city: 'San Francisco'
+                          state: 'CA'
+                          zipCode: '94102'
+                          zipCodeExtension: '5555'
+                          country: 'US'
+                    taxWithholdingInstructions:
+                      - party:
+                          taxId: '123456789'
+                          firstName: 'Jordan'
+                          middleName: 'C'
+                          lastName: 'Kim'
+                          type: INDIVIDUAL
+                        taxWithholdingType: 'STATE'
+                        taxRateToUse: 'USE_DEFAULT_TABLE'
+                        filingStatus: 'DEFAULT'
+                        taxJurisdiction: 'MA'
+                    charges:
+                      - chargeType: 'WITHDRAWAL_CHARGE'
+                        isChargeWaived: true
+                        chargeWaiverReason: 'PROMO'
+                    isOverride: true
+                    forms:
+                      - documentControlNumber: "10001"
+                        name: "Original Application"
+                        number: "APP-2025-01"
+      responses:
+        '200':
+          description: Withdrawal quote calculated successfully.
+          headers:
+            correlationId:
+              $ref: '#/components/headers/correlationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartialsWithdrawalQuoteResponse'
+              examples:
+                partialRmdResponse:
+                  summary: Partial One-Time Withdrawal - RMD Quote Response
+                  value:
+                    status: 'SUCCESS'
+                    policyNumber: 'POL123456789'
+                    effectiveDate: '2026-01-16'
+                    cusip: '0275IFOW4'
+                    warnings:
+                      - code: 'warning.IrsEvent'
+                        type: 'WARNING'
+                        message: 'This withdrawal may trigger an IRS Early Withdrawal taxable event.'
+                    freeWithdrawalAmount: 1000.00
+                    remainingFreeWithdrawalAmount: 500.00
+                    tenPercentOfPurchasePayments: 10000.00
+                    freeAmountGain: 120.00
+                    freeAmountPremium: 300.00
+                    transactionAmount:
+                      amountType: 'AMOUNT'
+                      requestedAmount: 5000.00
+                      appliedAmount: 5000.00
+                      taxableAmount: 1200.00
+                      totalChargeAmount: 50.00
+                      totalTaxWithheldAmount: 100.00
+                      netPaymentAmount: 4850.00
+                      disbursementType: 'GROSS'
+                      disbursementPaymentForm: 'DTCC'
+                      grossPaymentAmount: 5000.00
+                      cashSurrenderValue: 25000.00
+                      accumulatedCashValue: 18000.00
+                      grossCashValueAmount: 25000.00
+                    charges:
+                      - chargeType: 'WITHDRAWAL_CHARGE'
+                        chargeAmount: 50.00
+                        chargeCategory: 'LOAN_DEDUCTION'
+                        isChargeWaived: false
+                        chargeWaiverReason: 'NONE'
+                        isMvaApplied: false
+                        loanDeduction:
+                          loanType: 'PREFERRED'
+                          loanInterestType: 'FIXED'
+                          loanPrincipalDeductedAmount: 45.00
+                          loanInterestDeductedAmount: 5.00
+                          isLoanPaidOff: false
+                    taxWithheldAmounts:
+                      - taxId: '123456789'
+                        taxWithholdingType: 'FEDERAL'
+                        withholdAmount: 100.00
+                        withheldTaxableAmount: 1200.00
+                    payeesOrBeneficiaries:
+                      - taxId: '123456789'
+                        paymentForm: 'DTCC'
+                        allocationPercentage: 100
+                        disbursementAmount: 4850.00
+                    taxQualification:
+                      isTefraApplicable: true
+                      isTemraApplicable: true
+                      tefraValue: 100.00
+                      temraValue: 100.00
+                      isIrc72qPenaltyApplied: false
+                      taxablePortionRule: 'LIFO'
+                    parties:
+                      - taxId: '123456789'
+                        firstName: 'Taylor'
+                        middleName: 'A'
+                        lastName: 'Johnson'
+                        type: INDIVIDUAL
+                        relationships:
+                          - OWNER
+                        paymentForm: 'DTCC'
+                        allocationPercentage: 100
+                    rmdInfo:
+                      rmdTaxYear: 2026
+                      rmdAgeAtDistribution: 72
+                      rmdSpouseDoB: '1955-01-01'
+                      rmdRequestedAmount: 2000.00
+                      rmdCalculationMethod: 'UNIFORM_LIFETIME_TABLE'
+                      rmdPriorYearEndValue: 150000.00
+                      calculatedAnnualRmdAmount: 6000.00
+                      rmdWithdrawalAmountThisYear: 2000.00
+                      totalRmdAmountRemaining: 4000.00
+
+                partialSpecifiedWithdrawalResponse:
+                  summary: Partial One-Time Withdrawal - Specified Withdrawal (Loan Deduction in Charges)
+                  value:
+                    status: 'SUCCESS'
+                    policyNumber: 'POL123456789'
+                    effectiveDate: '2026-01-16'
+                    cusip: '0275IFOW4'
+                    warnings:
+                      - code: 'warning.MvaActive'
+                        type: 'WARNING'
+                        message: 'This transaction will be subject to a positive or a negative Market Value Adjustment (MVA).'
+                      - code: 'warning.pendingTransactions'
+                        type: 'WARNING'
+                        message: 'Other transaction requests are in active queue.'
+                    freeWithdrawalAmount: 1000.00
+                    remainingFreeWithdrawalAmount: 500.00
+                    tenPercentOfPurchasePayments: 10000.00
+                    freeAmountGain: 120.00
+                    freeAmountPremium: 300.00
+                    transactionAmount:
+                      amountType: 'AMOUNT'
+                      requestedAmount: 5000.00
+                      appliedAmount: 5000.00
+                      taxableAmount: 1200.00
+                      totalChargeAmount: 50.00
+                      totalTaxWithheldAmount: 100.00
+                      netPaymentAmount: 4850.00
+                      disbursementType: 'GROSS'
+                      disbursementPaymentForm: 'DTCC'
+                      grossPaymentAmount: 5000.00
+                      cashSurrenderValue: 25000.00
+                      accumulatedCashValue: 18000.00
+                      grossCashValueAmount: 25000.00
+                    charges:
+                      - chargeType: 'WITHDRAWAL_CHARGE'
+                        chargeAmount: 50.00
+                        chargeCategory: 'LOAN_DEDUCTION'
+                        isChargeWaived: false
+                        chargeWaiverReason: 'NONE'
+                        isMvaApplied: false
+                        loanDeduction:
+                          loanType: 'PREFERRED'
+                          loanInterestType: 'FIXED'
+                          loanPrincipalDeductedAmount: 45.00
+                          loanInterestDeductedAmount: 5.00
+                          isLoanPaidOff: false
+                    taxWithheldAmounts:
+                      - taxId: '123456789'
+                        taxWithholdingType: 'FEDERAL'
+                        withholdAmount: 100.00
+                        withheldTaxableAmount: 1200.00
+                    payeesOrBeneficiaries:
+                      - taxId: '123456789'
+                        paymentForm: 'DTCC'
+                        allocationPercentage: 100
+                        disbursementAmount: 4850.00
+                    taxQualification:
+                      isTefraApplicable: true
+                      isTemraApplicable: false
+                      tefraValue: 100.00
+                      temraValue: 0
+                      isIrc72qPenaltyApplied: false
+                      taxablePortionRule: 'LIFO'
+                    parties:
+                      - taxId: '123456789'
+                        firstName: 'Taylor'
+                        middleName: 'A'
+                        lastName: 'Johnson'
+                        type: INDIVIDUAL
+                        relationships:
+                          - OWNER
+                        paymentForm: 'DTCC'
+                        allocationPercentage: 100
+        '400': { $ref: '#/components/responses/BadRequestError' }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '403': { $ref: '#/components/responses/ForbiddenError' }
+        '404': { $ref: '#/components/responses/NotFoundError' }
+        '405': { $ref: '#/components/responses/MethodNotAllowedError' }
+        '406': { $ref: '#/components/responses/NotAcceptableError' }
+        '409': { $ref: '#/components/responses/ConflictError' }
+        '413': { $ref: '#/components/responses/PayloadTooLargeError' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaTypeError' }
+        '422': { $ref: '#/components/responses/UnprocessableEntityError' }
+        '429': { $ref: '#/components/responses/TooManyRequestsError' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+        '502': { $ref: '#/components/responses/BadGatewayError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailableError' }
+        '504': { $ref: '#/components/responses/GatewayTimeoutError' }
+
+components:
+  parameters:
+    PolicyNumber:
+      name: policyNumber
+      in: path
+      required: true
+      description: Unique policy number.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 30
+    TransactionSubType:
+      name: transactionSubType
+      in: query
+      required: true
+      description: >
+        Indicates the business context and validation rules for the withdrawal request.
+        This field drives conditional payload requirements and processing logic.
+        Special Behavior:
+        - The value of transactionSubType determines whether additional fields
+          (such as rmdInfo) are required or must be omitted.
+        Rules:
+        - When transactionSubType = RMD:
+          - rmdInfo MUST be provided
+        - When transactionSubType ≠ RMD:
+          - rmdInfo MUST NOT be present
+      schema:
+        type: string
+        enum: [SPECIFIED_WITHDRAWAL, SURRENDER_FREE, RIDER_FREE, INTEREST_ONLY, RMD]
+    CorrelationIdHeader:
+      name: correlationId
+      in: header
+      required: true
+      description: Unique identifier to trace the request.
+      schema:
+        type: string
+        maxLength: 100
+    AssociatedFirmId:
+      name: associatedFirmId
+      in: query
+      required: true
+      description: >
+        Query parameter for the associated firm ID (implementation-defined value) used to further identify a firm that is doing business on behalf of multiple distribution firms.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 65
+  headers:
+    correlationId:
+      description: Correlates this response to requests and downstream logs.
+      required: true
+      schema:
+        type: string
+        maxLength: 100
+  responses:
+    BadRequestError:
+      description: Bad Request
+      headers:
+        correlationId:
+          $ref: '#/components/headers/correlationId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    UnauthorizedError:
+      description: Unauthorized
+      headers:
+        correlationId:
+          $ref: '#/components/headers/correlationId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    ForbiddenError:
+      description: Forbidden
+      headers:
+        correlationId:
+          $ref: '#/components/headers/correlationId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFoundError:
+      description: Not Found
+      headers:
+        correlationId:
+          $ref: '#/components/headers/correlationId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    MethodNotAllowedError:
+      description: Method Not Allowed
+      headers:
+        correlationId:
+          $ref: '#/components/headers/correlationId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotAcceptableError:
+      description: Not Acceptable
+      headers:
+        correlationId:
+          $ref: '#/components/headers/correlationId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    ConflictError:
+      description: >
+        A transaction for this policy is already in progress or an equivalent request has already been accepted.
+        Re-submitting the same transaction while it is in-flight will be rejected to prevent duplicate processing.
+      headers:
+        correlationId:
+          $ref: '#/components/headers/correlationId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    PayloadTooLargeError:
+      description: Payload Too Large
+      headers:
+        correlationId:
+          $ref: '#/components/headers/correlationId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    UnsupportedMediaTypeError:
+      description: Unsupported Media Type
+      headers:
+        correlationId:
+          $ref: '#/components/headers/correlationId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    UnprocessableEntityError:
+      description: Unprocessable Entity
+      headers:
+        correlationId:
+          $ref: '#/components/headers/correlationId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    TooManyRequestsError:
+      description: Too Many Requests
+      headers:
+        correlationId:
+          $ref: '#/components/headers/correlationId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    InternalServerError:
+      description: Internal Server Error
+      headers:
+        correlationId:
+          $ref: '#/components/headers/correlationId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    BadGatewayError:
+      description: Bad Gateway
+      headers:
+        correlationId:
+          $ref: '#/components/headers/correlationId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    ServiceUnavailableError:
+      description: Service Unavailable
+      headers:
+        correlationId:
+          $ref: '#/components/headers/correlationId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    GatewayTimeoutError:
+      description: Gateway Timeout
+      headers:
+        correlationId:
+          $ref: '#/components/headers/correlationId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  schemas:
+    OneTimePartialWithdrawalQuoteRequest:
+      type: object
+      description: >
+        Represents a one-time partial withdrawal request, including standard withdrawals
+        and Required Minimum Distributions (RMD).
+
+        Special Behavior:
+        - This schema is governed by external business rules defined via transactionSubType.
+        - Conditional validation is applied based on the subtype of the transaction.
+
+        Rules:
+        - When transactionSubType = RMD:
+          - rmdInfo is REQUIRED
+        - When transactionSubType ≠ RMD:
+          - rmdInfo MUST NOT be provided
+      required:
+        - effectiveDate
+        - allocationOption
+        - nsccParticipantId
+        - producer
+        - transactionAmount
+      properties:
+        effectiveDate:
+          description: >
+            When the transaction was originally scheduled or expected to happen, can be a non-business day.
+          type: string
+          format: date
+        nsccParticipantId:
+          description: >
+            Unique identifier assigned to the submitting firm or participant within the NSCC network for transaction routing and processing.
+          type: string
+          maxLength: 100
+        cusip:
+          type: string
+          description: >
+            Unique identification code. Optional; REQUIRED only when policyNumber is not globally unique.
+          minLength: 9
+          maxLength: 9
+          pattern: '^[A-Z0-9]{1,9}$'
+        allocationOption:
+          type: string
+          enum: [PRORATA, SPECIFIED_FUNDS, DEFAULT]
+          description: >
+            Defines how funds are selected and allocated for the withdrawal.
+            Valid values:
+            - PRORATA: >
+              Withdrawal is processed proportionally across eligible funds based on the policy's existing allocation. When allocationOption = PRORATA, funds may be supplied for reference purposes. Each fund distribution may contain either requestedAmount or requestedPercentage; however, the supplied field must have a null value.
+            - SPECIFIED_FUNDS: >
+              Withdrawal is allocated to specific funds identified in fundDistributions. When transactionAmount.amountType = AMOUNT, each fund distribution must specify requestedAmount. When transactionAmount.amountType = PERCENTAGE, each fund distribution must specify requestedPercentage.
+            - DEFAULT: >
+              A pre-set instruction at the policy level for allocation instructions, funds would not be specified
+        isOverride:
+          description: Override rules if true
+          type: boolean
+        transactionAmount:
+          description: >
+            Details of financial amounts associated with the transaction.
+          allOf:
+            - $ref: '#/components/schemas/TransactionAmountRequest'
+        payeesOrBeneficiaries:
+          description: >
+            The payeesOrBeneficiaries array represents how the withdrawal proceeds are distributed and to whom. It includes payment form, allocation rules for each payee.
+          type: array
+          items:
+            $ref: '#/components/schemas/PayeeOrBeneficiaryRequest'
+        taxWithholdingInstructions:
+          description: List of tax withholding instruction entries.
+          type: array
+          items:
+            $ref: '#/components/schemas/TaxWithholdingInstruction'
+        parties:
+          description: >
+            Parties associated with the policy and relevant to the withdrawal request.
+          type: array
+          items:
+            $ref: '#/components/schemas/PartyRequest'
+        producer:
+          description: >
+            Information about the producer submitting the request.
+          allOf:
+            - $ref: '#/components/schemas/Producer'
+        fundDistributions:
+          description: >
+            Detailed allocation of funds.
+            Required when allocationOption = SPECIFIED_FUNDS.
+            Not used when allocationOption = DEFAULT.
+            When allocationOption = PRORATA, funds may be supplied for reference purposes. Each fund distribution may contain either requestedAmount or requestedPercentage; however, the supplied field must have a null value.
+          type: array
+          items:
+            $ref: '#/components/schemas/FundDistribution'
+        rmdInfo:
+          description: >
+            Required when transactionSubType=RMD.
+            Must not be supplied for non-RMD withdrawal types.
+          allOf:
+            - $ref: '#/components/schemas/RMDInfoRequest'
+        charges:
+          description: List of charges (fees and deductions) applied to the transaction.
+          type: array
+          items:
+            $ref: '#/components/schemas/ChargeRequest'
+        forms:
+          type: array
+          description: Form instances attached to the message.
+          minItems: 1
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/FormItem"
+      allOf:
+        - if:
+            properties:
+              allocationOption:
+                const: SPECIFIED_FUNDS
+              transactionAmount:
+                description: Details of financial amounts associated with the transaction.
+                type: object
+                properties:
+                  amountType:
+                    description: Indicates the method used to calculate the transfer value, such as a specified dollar amount, a percentage of contract value, or a full rebalance. This value drives how amounts are specified throughout the transaction.
+                    const: PERCENTAGE
+                required: [amountType]
+            required: [allocationOption, transactionAmount]
+          then:
+            required:
+              - fundDistributions
+            properties:
+              fundDistributions:
+                description: Detailed allocation of funds
+                type: array
+                items:
+                  allOf:
+                    - $ref: '#/components/schemas/FundDistribution'
+                    - type: object
+                      required: [requestedPercentage]
+                    - not:
+                          required: [requestedAmount]
+        - if:
+            properties:
+              allocationOption:
+                const: SPECIFIED_FUNDS
+              transactionAmount:
+                description: Details of financial amounts associated with the transaction.
+                type: object
+                properties:
+                  amountType:
+                    description: Indicates the method used to calculate the transfer value, such as a specified dollar amount, a percentage of contract value, or a full rebalance. This value drives how amounts are specified throughout the transaction.
+                    const: AMOUNT
+                required: [amountType]
+            required: [allocationOption, transactionAmount]
+          then:
+            required:
+              - fundDistributions
+            properties:
+              fundDistributions:
+                description: Detailed allocation of funds
+                type: array
+                items:
+                  allOf:
+                    - $ref: '#/components/schemas/FundDistribution'
+                    - type: object
+                      required: [requestedAmount]
+                    - not:
+                          required: [requestedPercentage]
+        - if:
+            properties:
+              allocationOption:
+                const: DEFAULT
+            required:
+              - allocationOption
+          then:
+            properties:
+              fundDistributions: false
+
+    FullSurrenderQuoteRequest:
+      type: object
+      description: >
+        Request payload used to calculate a full surrender withdrawal quote.
+      properties:
+        effectiveDate:
+          description: >
+            When the transaction was originally scheduled or expected to happen, can be a non-business day.
+          type: string
+          format: date
+        nsccParticipantId:
+          description: >
+            Unique identifier assigned to the submitting firm or participant within the NSCC network for transaction routing and processing.
+          type: string
+          maxLength: 100
+        cusip:
+          type: string
+          description: >
+            Unique identification code. Optional; REQUIRED only when policyNumber is not globally unique.
+          minLength: 9
+          maxLength: 9
+          pattern: '^[A-Z0-9]{1,9}$'
+        isOverride:
+          description: >
+            Override rules if true
+          type: boolean
+        transactionAmount:
+          description: >
+            Details of financial amounts associated with the transaction.
+          allOf:
+            - $ref: '#/components/schemas/TransactionAmountFullRequest'
+        payeesOrBeneficiaries:
+          description: >
+            The payeesOrBeneficiaries array represents how the withdrawal proceeds are distributed and to whom. It includes payment form, allocation rules for each payee.
+          type: array
+          items:
+            $ref: '#/components/schemas/PayeeOrBeneficiaryRequest'
+        taxWithholdingInstructions:
+          description: >
+            List of tax withholding instruction entries.
+          type: array
+          items:
+            $ref: '#/components/schemas/TaxWithholdingInstruction'
+        parties:
+          description: >
+            Parties associated with the policy and relevant to the withdrawal request.
+          type: array
+          items:
+            $ref: '#/components/schemas/PartyRequest'
+        producer:
+          description: >
+            Information about the producer submitting the request.
+          allOf:
+            - $ref: '#/components/schemas/Producer'
+        charges:
+          description: >
+            List of charges (fees and deductions) applied to the transaction.
+          type: array
+          items:
+            $ref: '#/components/schemas/ChargeRequest'
+        forms:
+          type: array
+          description: >
+            Form instances attached to the message.
+          minItems: 1
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/FormItem"
+      required:
+        - effectiveDate
+        - nsccParticipantId
+        - producer
+        - transactionAmount
+
+    FullSurrenderQuoteResponse:
+      type: object
+      description: >
+        Response payload containing the results of a calculated full surrender quote.
+      required: [status, policyNumber, effectiveDate, transactionAmount]
+      properties:
+        status:
+          description: Overall quote processing outcome.
+          type: string
+          const: SUCCESS
+        policyNumber:
+          description: Unique policy number.
+          type: string
+          minLength: 1
+          maxLength: 30
+        effectiveDate:
+          description: >
+            When the transaction was originally scheduled or expected to happen, can be a non-business day.
+          type: string
+          format: date
+        cusip:
+          type: string
+          description: >
+            Unique identification code. Optional; REQUIRED only when policyNumber is not globally unique.
+          minLength: 9
+          maxLength: 9
+          pattern: '^[A-Z0-9]{1,9}$'
+        warnings:
+          description: >
+            Optional list of warnings about the quoted transaction. Warnings do not
+            change the SUCCESS status; they flag conditions the requester should
+            review before submitting the withdrawal. Omit when there are no warnings.
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/Warning'
+        freeWithdrawalAmount:
+          description: Carrier-reported free / surrender-free amount available as-of the effective date.
+          type: number
+          minimum: 0
+          maximum: 9999999999.99
+        remainingFreeWithdrawalAmount:
+          description: Free withdrawal amount still remaining after deducting what’s already used.
+          type: number
+          minimum: 0
+          maximum: 9999999999.99
+        tenPercentOfPurchasePayments:
+          description: 10% of purchase payments (premium).
+          type: number
+          minimum: 0
+          maximum: 9999999999.99
+        freeAmountGain:
+          description: Portion of free amount attributable to gain/earnings.
+          type: number
+          minimum: 0
+          maximum: 9999999999.99
+        freeAmountPremium:
+          description: Portion of free amount attributable to premium/basis
+          type: number
+          minimum: 0
+          maximum: 9999999999.99
+        transactionAmount:
+          description: Details of financial amounts associated with the transaction.
+          allOf:
+            - $ref: '#/components/schemas/TransactionAmountFullSurrender'
+        charges:
+          description: List of charges (fees and deductions) applied to the transaction.
+          type: array
+          items:
+            $ref: '#/components/schemas/ChargeResponse'
+        taxWithheldAmounts:
+          description: Withholding amounts by party and jurisdiction.
+          type: array
+          items:
+            $ref: '#/components/schemas/TaxWithheldAmount'
+        payeesOrBeneficiaries:
+          description: The payeesOrBeneficiaries array represents how the withdrawal proceeds are distributed and to whom. It includes payment form, allocation rules for each payee.
+          type: array
+          items:
+            $ref: '#/components/schemas/PayeeOrBeneficiary'
+        parties:
+          description: >
+            Parties associated with the policy and relevant to the withdrawal request.
+          type: array
+          items:
+            $ref: '#/components/schemas/Party'
+        taxQualification:
+          description: >
+            Tax qualification indicators including TEFRA and TEMRA
+          allOf:
+            - $ref: '#/components/schemas/TaxQualification'
+
+    PartialsWithdrawalQuoteResponse:
+      type: object
+      description: >
+        Response payload containing the results of a calculated one-time partial withdrawal quote.
+      required: [status, policyNumber, effectiveDate, transactionAmount]
+      properties:
+        status:
+          description: Overall quote processing outcome
+          type: string
+          const: SUCCESS
+        policyNumber:
+          description: Unique policy number.
+          type: string
+          minLength: 1
+          maxLength: 30
+        effectiveDate:
+          description: >
+            When the transaction was originally scheduled or expected to happen, can be a non-business day.
+          type: string
+          format: date
+        cusip:
+          type: string
+          minLength: 9
+          maxLength: 9
+          pattern: '^[A-Z0-9]{1,9}$'
+          description: >
+            Unique identification code. Optional; REQUIRED only when policyNumber is not globally unique.
+        warnings:
+          description: >
+            Optional list of warnings about the quoted transaction. Warnings do not
+            change the SUCCESS status; they flag conditions the requester should
+            review before submitting the withdrawal. Omit when there are no warnings.
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/Warning'
+        freeWithdrawalAmount:
+          description: Carrier-reported free / surrender-free amount available as-of the effective date
+          type: number
+          minimum: 0
+          maximum: 9999999999.99
+        remainingFreeWithdrawalAmount:
+          description: Free withdrawal amount still remaining after deducting what’s already used
+          type: number
+          minimum: 0
+          maximum: 9999999999.99
+        tenPercentOfPurchasePayments:
+          description: 10% of purchase payments (premium)
+          type: number
+          minimum: 0
+          maximum: 9999999999.99
+        freeAmountGain:
+          description: Portion of free amount attributable to gain/earnings
+          type: number
+          minimum: 0
+          maximum: 9999999999.99
+        freeAmountPremium:
+          description: Portion of free amount attributable to premium/basis
+          type: number
+          minimum: 0
+          maximum: 9999999999.99
+        transactionAmount:
+          description: Details of financial amounts associated with the transaction.
+          allOf:
+            - $ref: '#/components/schemas/TransactionAmountPartial'
+        charges:
+          description: List of charges (fees and deductions) applied to the transaction.
+          type: array
+          items:
+            $ref: '#/components/schemas/ChargeResponse'
+        taxWithheldAmounts:
+          description: Withholding amounts by party and jurisdiction
+          type: array
+          items:
+            $ref: '#/components/schemas/TaxWithheldAmount'
+        payeesOrBeneficiaries:
+          description: The payeesOrBeneficiaries array represents how the withdrawal proceeds are distributed and to whom. It includes payment form, allocation rules for each payee.
+          type: array
+          items:
+            $ref: '#/components/schemas/PayeeOrBeneficiary'
+        parties:
+          description: >
+            Parties associated with the policy and relevant to the withdrawal request.
+          type: array
+          items:
+            $ref: '#/components/schemas/Party'
+        taxQualification:
+          description: TEFRA/TEMRA and related tax qualification fields returned with the quote.
+          allOf:
+            - $ref: '#/components/schemas/TaxQualification'
+        rmdInfo:
+          description: RMD details specific to partial one-time withdrawals
+          allOf:
+            - $ref: '#/components/schemas/RMDInfo'
+
+    TransactionAmountFullRequest:
+      type: object
+      description: >
+        Details of financial amounts associated with the withdrawal transaction.
+      properties:
+        disbursementType:
+          description: Type of amount for withdrawal such as Gross or Net.
+          type: string
+          enum: [GROSS, NET]
+        disbursementPaymentForm:
+          description: Type of disbursement method such as DTCC, EFT, etc.
+          type: string
+          enum: [DTCC, ACH, EFT, CHECK, WIRE]
+      required:
+        - disbursementType
+
+    TransactionAmountRequest:
+      type: object
+      description: >
+        Defines the withdrawal amount details using either a fixed amount,
+        percentage, or system-determined calculation based on amountType.
+
+        Special Behavior (Conditional Validation):
+        - This schema uses JSON Schema conditional logic (if/then/not) to enforce
+          field requirements and mutual exclusivity based on amountType.
+        - Consumers MUST structure the payload according to the selected amountType.
+
+        Rules by amountType:
+        - AMOUNT:
+          - requestedAmount is REQUIRED
+          - requestedPercentage MUST NOT be provided
+
+        - PERCENTAGE:
+          - requestedPercentage is REQUIRED
+          - requestedAmount MUST NOT be provided
+
+        - MAX, FREE_WITHDRAWAL_AMOUNT, WITHDRAWAL_UNTIL_BASIS,
+          EARNINGS_ONLY, PENALTY_FREE, RIDER_FREE:
+          - Neither requestedAmount nor requestedPercentage should be provided
+          - Withdrawal amount will be calculated by the system per product rules
+      properties:
+        requestedAmount:
+          description: >
+            Amount requested by the user.
+            Required when amountType=AMOUNT. Must not be supplied when amountType=PERCENTAGE.
+          type: number
+          minimum: 0
+          maximum: 9999999999.99
+        requestedPercentage:
+          description: >
+            Percentage requested by the user.
+            Required when amountType=PERCENTAGE. Must not be supplied when amountType=AMOUNT.
+          type: number
+          minimum: 0
+          maximum: 100
+        amountType:
+          description: >
+            Indicates the method used to calculate the transfer value. This value drives how amounts are specified throughout the transaction.
+            AMOUNT -> requestedAmount required.
+            PERCENTAGE -> requestedPercentage required.
+            For all other values, neither requestedAmount nor requestedPercentage should be provided.
+          type: string
+          enum: [AMOUNT, PERCENTAGE, MAX, FREE_WITHDRAWAL_AMOUNT, WITHDRAWAL_UNTIL_BASIS, EARNINGS_ONLY, PENALTY_FREE, RIDER_FREE]
+        disbursementType:
+          description: Type of amount for withdrawal such as Gross or Net.
+          type: string
+          enum: [GROSS, NET]
+        disbursementPaymentForm:
+          description: Type of disbursement method such as DTCC, EFT, etc.
+          type: string
+          enum: [DTCC, ACH, EFT, CHECK, WIRE]
+      required:
+        - amountType
+        - disbursementType
+      allOf:
+        - if:
+            properties:
+              amountType:
+                description: Indicates the method used to calculate the transfer value, such as a specified dollar amount, a percentage of contract value, or a full rebalance. This value drives how amounts are specified throughout the transaction.
+                const: AMOUNT
+            required:
+              - amountType
+          then:
+            required:
+              - requestedAmount
+            not:
+              required:
+                - requestedPercentage
+        - if:
+            properties:
+              amountType:
+                description: Indicates the method used to calculate the transfer value, such as a specified dollar amount, a percentage of contract value, or a full rebalance. This value drives how amounts are specified throughout the transaction.
+                const: PERCENTAGE
+            required:
+              - amountType
+          then:
+            required:
+              - requestedPercentage
+            not:
+              required:
+                - requestedAmount
+        - if:
+            properties:
+              amountType:
+                description: Indicates the method used to calculate the transfer value, such as a specified dollar amount, a percentage of contract value, or a full rebalance. This value drives how amounts are specified throughout the transaction.
+                enum: [MAX, FREE_WITHDRAWAL_AMOUNT, WITHDRAWAL_UNTIL_BASIS, EARNINGS_ONLY, PENALTY_FREE, RIDER_FREE]
+            required:
+              - amountType
+          then:
+            required: [amountType]
+            not:
+              anyOf:
+                - required: [requestedAmount]
+                - required: [requestedPercentage]
+
+    TransactionAmountFullSurrender:
+      type: object
+      description: >
+        Calculated financial amounts returned for a full surrender quote.
+      required: [appliedAmount, totalChargeAmount, totalTaxWithheldAmount, netPaymentAmount, disbursementType, disbursementPaymentForm]
+      properties:
+        appliedAmount:
+          description: Amount the carrier will apply for the quote after validations.
+          type: number
+          minimum: 0
+          maximum: 9999999999.99
+        taxableAmount:
+          description: Portion of the distribution considered taxable.
+          type: number
+          minimum: 0
+          maximum: 9999999999.99
+        totalChargeAmount:
+          description: Sum of all charges (including loan deductions).
+          type: number
+          minimum: 0
+          maximum: 9999999999.99
+        totalTaxWithheldAmount:
+          description: Sum of all withholding amounts.
+          type: number
+          minimum: 0
+          maximum: 9999999999.99
+        netPaymentAmount:
+          description: Net amount expected to be paid out after charges and taxes.
+          type: number
+          minimum: 0
+          maximum: 9999999999.99
+        disbursementType:
+          description: Type of amount for withdrawal such as Gross or Net.
+          type: string
+          enum: [GROSS, NET]
+        disbursementPaymentForm:
+          description: Type of disbursement method such as DTCC, EFT, etc.
+          type: string
+          enum: [DTCC, ACH, EFT, CHECK, WIRE]
+        grossPaymentAmount:
+          description: Gross amount that would be paid out before deductions (tax withholding, surrender charges, MVA, loan deductions, etc.).
+          type: number
+          minimum: 0
+          maximum: 9999999999.99
+        cashSurrenderValue:
+          description: Amount the customer would receive if they fully surrender the contract (or the carrier’s reported surrender value).
+          type: number
+          minimum: 0
+          maximum: 9999999999.99
+        accumulatedCashValue:
+          description: The contract’s current accumulated value (account value/policy value).
+          type: number
+          minimum: 0
+          maximum: 9999999999.99
+        grossCashValueAmount:
+          description: Gross cash value available for withdrawal/surrender before any deductions/charges.
+          type: number
+          minimum: 0
+          maximum: 9999999999.99
+
+    TransactionAmountPartial:
+      type: object
+      description: >
+        Calculated financial amounts returned for a partial withdrawal quote.
+      required: [amountType]
+      properties:
+        amountType:
+          description: >
+            Indicates the method used to calculate the transfer value. This value drives how amounts are specified throughout the transaction.
+            AMOUNT -> requestedAmount required.
+            PERCENTAGE -> requestedPercentage required.
+            For all other values, neither requestedAmount nor requestedPercentage should be provided.
+          type: string
+          enum: [AMOUNT, PERCENTAGE, MAX, FREE_WITHDRAWAL_AMOUNT, WITHDRAWAL_UNTIL_BASIS, EARNINGS_ONLY, PENALTY_FREE, RIDER_FREE]
+        requestedAmount:
+          description: >
+            Required when amountType=AMOUNT. Must not be supplied when amountType=PERCENTAGE.
+          type: number
+          minimum: 0
+          maximum: 9999999999.99
+        requestedPercentage:
+          description: >
+            Required when amountType=PERCENTAGE. Must not be supplied when amountType=AMOUNT.
+          type: number
+          minimum: 0
+          maximum: 100
+      allOf:
+          - $ref: '#/components/schemas/TransactionAmountFullSurrender'
+          - if:
+              properties:
+                amountType:
+                  description: Indicates the method used to calculate the transfer value, such as a specified dollar amount, a percentage of contract value, or a full rebalance. This value drives how amounts are specified throughout the transaction.
+                  const: AMOUNT
+              required:
+                - amountType
+            then:
+              required:
+                - requestedAmount
+              not:
+                required:
+                  - requestedPercentage
+          - if:
+              properties:
+                amountType:
+                  description: Indicates the method used to calculate the transfer value, such as a specified dollar amount, a percentage of contract value, or a full rebalance. This value drives how amounts are specified throughout the transaction.
+                  const: PERCENTAGE
+              required:
+                - amountType
+            then:
+              required:
+                - requestedPercentage
+              not:
+                required:
+                  - requestedAmount
+          - if:
+              properties:
+                amountType:
+                  description: Indicates the method used to calculate the transfer value, such as a specified dollar amount, a percentage of contract value, or a full rebalance. This value drives how amounts are specified throughout the transaction.
+                  enum: [MAX, FREE_WITHDRAWAL_AMOUNT, WITHDRAWAL_UNTIL_BASIS, EARNINGS_ONLY, PENALTY_FREE, RIDER_FREE]
+              required: [amountType]
+            then:
+              required: [amountType]
+              not:
+                anyOf:
+                  - required: [requestedAmount]
+                  - required: [requestedPercentage]
+
+    PayeeOrBeneficiaryRequest:
+      type: object
+      description: |
+        The PayeeOrBeneficiaryRequest object represents how the withdrawal proceeds are distributed and to whom. It includes payment form, allocation rules for each payee.
+      properties:
+        paymentForm:
+          description: Mode of payment
+          type: string
+          enum: [DTCC, ACH, EFT, CHECK, WIRE]
+        allocationPercentage:
+          description: Allocation percentage.
+          type: number
+          minimum: 0
+          maximum: 100
+        party:
+          description: Common party identity fields.
+          anyOf:
+            - $ref: '#/components/schemas/IndividualIdentity'
+            - $ref: '#/components/schemas/EntityIdentity'
+        bank:
+          description: Financial institution details.
+          allOf:
+            - $ref: '#/components/schemas/Bank'
+        address:
+          description: Physical or mailing address details.
+          allOf:
+            - $ref: '#/components/schemas/Address'
+
+    PartyRequest:
+      description: |
+        The parties object represents the policy parties relevant to the withdrawal (owners, annuitants, beneficiaries, etc.), along with their identity and relationship to the policy.
+      allOf:
+      - anyOf:
+          - $ref: '#/components/schemas/IndividualParty'
+          - $ref: '#/components/schemas/EntityParty'
+      - type: object
+        properties:
+          paymentForm:
+            description: Mode of payment
+            type: string
+            enum: [DTCC, ACH, EFT, CHECK, WIRE]
+          allocationPercentage:
+            description: Allocation percentage.
+            type: number
+            minimum: 0
+            maximum: 100
+          bank:
+            description: Financial institution details.
+            allOf:
+              - $ref: '#/components/schemas/Bank'
+          address:
+            description: Physical or mailing address details.
+            allOf:
+              - $ref: '#/components/schemas/Address'
+        required:
+          - paymentForm
+          - allocationPercentage
+
+    Producer:
+      type: object
+      description: >
+        Identifies the advisor or producer associated with the transaction.
+        Producer information is used for audit, regulatory, and reporting purposes.
+      required:
+        - npn
+      properties:
+        producerNumber:
+          type: string
+          description: >
+            Carrier-assigned unique identifier for the producer.
+          maxLength: 100
+        npn:
+          type: string
+          description: >
+            The unique National Producer Number that is assigned to an individual producer at the NAIC level that is used as the standard global identifier across all states.
+          maxLength: 100
+        crdNumber:
+          type: string
+          description: >
+            The Central Registration Depository (CRD) number assigned by FINRA to identify the financial professional.
+          maxLength: 100
+
+    FundDistribution:
+      type: object
+      description: >
+        Represents a fund-level allocation for a withdrawal transaction.
+        When `allocationOption` is `SPECIFIED_FUNDS`, each fund distribution
+        must specify either `requestedAmount` or `requestedPercentage`
+        based on the selected `amountType`, but not both.
+        When `allocationOption` is `PRORATA`, fund distribution values are
+        not required.
+      properties:
+        fundId:
+          type: string
+          description: >
+            Unique identifier of the fund associated with the transaction.
+          maxLength: 100
+        fundName:
+          type: string
+          description: >
+            Name of the fund
+          maxLength: 100
+        totalFundValue:
+          type: [number, 'null']
+          description: >
+            Total value of the fund
+          minimum: 0
+          maximum: 9999999999.99
+        requestedAmount:
+          description: >
+            Specified amount associated with the fund allocation. Provide either requestedPercentage or requestedAmount, but not both.
+          type: [number, 'null']
+          minimum: 0
+          maximum: 9999999999.99
+        requestedPercentage:
+          description: >
+            Specified percentage associated with the fund allocation. Provide either requestedPercentage or requestedAmount, but not both.
+          type: number
+          minimum: 0
+          maximum: 100
+      oneOf:
+        - required: [requestedAmount]
+          not:
+            required: [requestedPercentage]
+        - required: [requestedPercentage]
+          not:
+            required: [requestedAmount]
+
+    ChargeRequest:
+      type: object
+      description: List of charges (fees and deductions) applied to the transaction.
+      properties:
+        chargeType:
+          description: Carrier-defined or product-defined charge label.
+          type: string
+          enum: [COST_OF_INSURANCE, EXPENSE_CHARGE, UNIT_EXPENSE_CHARGE, RIDER_CHARGE, SURRENDER_CHARGE, WITHDRAWAL_CHARGE]
+        isChargeWaived:
+          description: Indicates if charge is waived.
+          type: boolean
+        chargeWaiverReason:
+          description: Reason for charge waiver.
+          type: string
+          maxLength: 100
+
+    Address:
+      type: object
+      description: >
+        Physical or mailing address details.
+      properties:
+        addressId:
+          type: string
+          description: > 
+            Unique identifier for the address.
+          maxLength: 100
+        addressType:
+          type: string
+          description: > 
+            Type of address associated with the payer.
+          enum: [RESIDENCE, BUSINESS, PO_BOX_SEASONAL, APO, DPO, FPO]
+        addressLine1:
+          type: string
+          description: > 
+            First line of the address.
+          maxLength: 100
+        addressLine2:
+          type: string
+          description: > 
+            Second line of the address.
+          maxLength: 100
+        addressLine3:
+          type: string
+          description: > 
+            Third line of the address.
+          maxLength: 100
+        addressLine4:
+          type: string
+          description: > 
+            Fourth line of the address.
+          maxLength: 100
+        addressLine5:
+          type: string
+          description: > 
+            Fifth line of the address.
+          maxLength: 100
+        city:
+          type: string
+          description: > 
+            City name.
+          maxLength: 100
+        state:
+          type: string
+          description: > 
+            State or province code.
+          maxLength: 2
+          pattern: "^[A-Z]{2}$"
+        zipCode:
+          type: string
+          description: > 
+            ZIP or postal code.
+          maxLength: 10
+          pattern: "^[0-9A-Za-z -]{3,10}$"
+        zipCodeExtension:
+          type: string
+          description: > 
+            ZIP code extension.
+          maxLength: 4
+          pattern: "^[0-9A-Za-z]{1,4}$"
+        country:
+          type: string
+          description: > 
+            Country code.
+          maxLength: 2
+          pattern: "^[A-Z]{2}$"
+      required:
+        - addressType
+        - addressLine1
+        - city
+        - state
+        - zipCode
+
+    Bank:
+      type: object
+      description: Financial institution details.
+      properties:
+        bankId:
+          type: string
+          description: > 
+            Identifier of the bank account record.
+          maxLength: 100
+        nameOnAccount:
+          type: string
+          description: > 
+            Name registered on the bank account.
+          maxLength: 100
+        accountStatus:
+          type: string
+          description: > 
+            Current status of the bank account.
+          enum: [ACTIVE_BANK_ACCOUNT, TERMINATED_BANK_ACCOUNT]
+        accountType:
+          type: string
+          description: > 
+            Type of bank account used for funding.
+          enum: [CHECKING, SAVINGS, CREDIT_CARD_ACCOUNT, DEBIT_CARD_ACCOUNT, BROKERAGE_ACCOUNT, CERTIFICATE_OF_DEPOSIT_ACCOUNT]
+        accountNumber:
+          type: string
+          description: > 
+            Bank account number used for funding transactions.
+          maxLength: 17
+          pattern: '^\d{4,17}$'
+        routingNumber:
+          type: string
+          description: > 
+            Routing number of the financial institution.
+          maxLength: 9
+          pattern: '^\d{9}$'
+        branchName:
+          type: string
+          description: > 
+            Name of the bank branch.
+          maxLength: 100
+      required:
+        - nameOnAccount
+        - accountType
+        - accountNumber
+        - routingNumber
+
+    TaxWithholdingInstruction:
+      type: object
+      description: >
+        Defines tax withholding instructions for a party in the withdrawal request.
+
+        Valid Options:
+        - Provide dollar:
+          - Represents a fixed withholding amount
+          - percentage must not be provided
+
+        - Provide percentage:
+          - Represents withholding as a percentage
+          - dollar must not be provided
+
+        - Provide neither:
+          - Indicates no explicit withholding amount is supplied
+          - Typically aligns with taxRateToUse values such as
+            NO_WITHHOLDING_ELECTED, USE_DEFAULT_TABLE,
+            NO_WITHHOLDING_ALLOWED
+
+
+        Notes:
+        - Exactly one of the above conditions must be satisfied
+        - Validation will fail if none or multiple conditions match
+      properties:
+        party:
+          description: Impacted party details for withholding.
+          anyOf:
+            - $ref: '#/components/schemas/IndividualIdentity'
+            - $ref: '#/components/schemas/EntityIdentity'
+        taxWithholdingType:
+          description: Type of tax withholding.
+          type: string
+          enum: [FEDERAL, STATE, NRA, BACKUP]
+        taxRateToUse:
+          description: Selected tax rate source.
+          type: string
+          enum: [NO_WITHHOLDING_ELECTED, USE_VALUES_ENTERED, NO_WITHHOLDING_ALLOWED, USE_DEFAULT_TABLE]
+        filingStatus:
+          description: Tax filing status.
+          type: string
+          enum: [SINGLE, DOMESTIC_PARTNERSHIP, DEFAULT, MARRIED, HEAD_OF_HOUSEHOLD, WIDOWED, DIVORCED]
+        dollar:
+          type: number
+          description: >
+            Fixed dollar amount to withhold.
+            Mutually exclusive with percentage.
+            Specify either dollar or percentage, but not both.
+          minimum: 0
+          maximum: 9999999999.99
+        percentage:
+          type: number
+          description: >
+            Percentage amount to withhold.
+            Mutually exclusive with dollar.
+            Specify either percentage or dollar, but not both.
+          minimum: 0
+          maximum: 100
+        taxJurisdiction:
+          description: Jurisdiction for tax purposes. Required when taxWithholdingType = STATE.
+          type: string
+          maxLength: 50
+      required:
+        - taxWithholdingType
+        - taxRateToUse
+      allOf:
+        - if:
+            properties:
+              taxRateToUse:
+                const: USE_VALUES_ENTERED
+          then:
+            oneOf:
+              - required: [dollar]
+                not:
+                  required: [percentage]
+
+              - required: [percentage]
+                not:
+                  required: [dollar]
+        - if:
+            properties:
+              taxRateToUse:
+                enum:
+                  [NO_WITHHOLDING_ELECTED, NO_WITHHOLDING_ALLOWED, USE_DEFAULT_TABLE]
+          then:
+            not:
+              anyOf:
+                - required: [dollar]
+                - required: [percentage]
+        - if:
+            properties:
+              taxWithholdingType:
+                description: Type of tax withholding.
+                const: STATE
+          then:
+            required:
+              - taxJurisdiction
+
+    ChargeResponse:
+      type: object
+      description: List of charges (fees and deductions) applied to the transaction.
+      required: [chargeType, chargeAmount, chargeCategory]
+      properties:
+        chargeType:
+          type: string
+          description: Carrier-defined or product-defined charge label.
+          enum: [COST_OF_INSURANCE, EXPENSE_CHARGE, UNIT_EXPENSE_CHARGE, RIDER_CHARGE, SURRENDER_CHARGE, WITHDRAWAL_CHARGE]
+        chargeAmount:
+          description: The amount of the charge applied for this transaction.
+          type: number
+          minimum: 0
+          maximum: 9999999999.99
+        chargeCategory:
+          description: The category of the charge.
+          type: string
+          enum: [FEE, TAX, LOAN_DEDUCTION, ADJUSTMENT]
+        isChargeWaived:
+          description: Indicates if charge is waived.
+          type: boolean
+        chargeWaiverReason:
+          description: Reason for charge waiver.
+          type: string
+          maxLength: 100
+        isMvaApplied:
+          description: Indicates if MVA is applied.
+          type: boolean
+        loanDeduction:
+          description: Loan-related deductions that reduce the net disbursement.
+          allOf:
+            - $ref: '#/components/schemas/LoanDeduction'
+      allOf:
+        - if:
+            properties:
+              chargeCategory:
+                description: The category of the charge
+                const: LOAN_DEDUCTION
+            required: [chargeCategory]
+          then:
+            required: [loanDeduction]
+          else:
+            not:
+              required: [loanDeduction]
+
+    LoanDeduction:
+      type: object
+      description: Loan-related deductions that reduce the net disbursement.
+      properties:
+        loanType:
+          description: Loan type associated with the deduction.
+          type: string
+          enum: [POLICY_LOAN, AUTOMATIC_PREMIUM_LOAN, LOAN_REPAYMENT, LOAN_INTEREST, PREFERRED, OTHER]
+        loanInterestType:
+          description: The type of interest on the loan.
+          type: string
+          enum: [FIXED, VARIABLE, INDEXED, OTHER]
+        loanPrincipalDeductedAmount:
+          description: The amount of the loan principal that is deducted.
+          type: number
+          minimum: 0
+          maximum: 9999999999.99
+        loanInterestDeductedAmount:
+          description: The amount of the loan interest that is deducted.
+          type: number
+          minimum: 0
+          maximum: 9999999999.99
+        isLoanPaidOff:
+          description: Indicator for the loan payoff.
+          type: boolean
+
+    TaxWithheldAmount:
+      type: object
+      description: Withholding amounts by party and jurisdiction.
+      required: [taxWithholdingType, withholdAmount, taxId]
+      properties:
+        taxId:
+          description: Tax Identification Number for the individual or entity.
+          type: string
+          maxLength: 9
+        taxWithholdingType:
+          description: Type of tax withholding.
+          type: string
+          enum: [FEDERAL, STATE, NRA, BACKUP]
+        withholdAmount:
+          description: Amount of tax withholding.
+          type: number
+          minimum: 0
+          maximum: 9999999999.99
+        withheldTaxableAmount:
+          description: The taxable portion of the payment that this withholding was calculated against.
+          type: number
+          minimum: 0
+          maximum: 9999999999.99
+
+    PayeeOrBeneficiary:
+      type: object
+      description: |
+        The payeeOrBeneficiary object represents how the withdrawal proceeds are distributed and to whom. It includes payment form, allocation rules for each payee.
+      required: [paymentForm, allocationPercentage, disbursementAmount, taxId]
+      properties:
+        taxId:  
+          description: Tax Identification Number for the individual or entity.
+          type: string
+          maxLength: 9
+        paymentForm:
+          description: Mode of payment.
+          type: string
+          enum: [DTCC, ACH, EFT, CHECK, WIRE]
+        allocationPercentage:
+          description: Allocation percentage.
+          type: number
+          minimum: 0
+          maximum: 100
+        disbursementAmount:
+          description: The amount of the disbursement.
+          type: number
+          minimum: 0
+          maximum: 9999999999.99
+
+    TaxQualification:
+      type: object
+      description: TEFRA/TEMRA and related tax qualification fields returned with the quote.
+      properties:
+        isTefraApplicable:
+          description: Indicates if tefra is applied.
+          type: boolean
+        isTemraApplicable:
+          description: Indicates if temra is applied.
+          type: boolean
+        tefraValue:
+          description: Tefra value
+          type: number
+          minimum: 0
+          maximum: 9999999999.99
+        temraValue:
+          description: Temra value
+          type: number
+          minimum: 0
+          maximum: 9999999999.99
+        isIrc72qPenaltyApplied:
+          description: Indicates if the IRC72Q penalty is applied
+          type: boolean
+        taxablePortionRule:
+          description: Taxable ordering rule used to determine taxable portion.
+          type: string
+          enum: [LIFO, FIFO]
+
+    Party:
+      description: |
+        The parties object represents the policy parties relevant to the withdrawal (owners, annuitants, beneficiaries, etc.), along with their identity and relationship to the policy.
+      allOf:
+        - anyOf:
+            - $ref: '#/components/schemas/IndividualParty'
+            - $ref: '#/components/schemas/EntityParty'
+        - type: object
+          properties:
+            paymentForm:
+              description: Mode of payment
+              type: string
+              enum: [DTCC, ACH, EFT, CHECK, WIRE]
+            allocationPercentage:
+              description: Allocation percentage.
+              type: number
+              minimum: 0
+              maximum: 100
+          required:
+            - paymentForm
+            - allocationPercentage
+
+    IndividualParty:
+      description: Schema for individual party data.
+      type: object
+      allOf:
+        - $ref: '#/components/schemas/IndividualIdentity'
+        - $ref: '#/components/schemas/PartyRelationship'
+
+    EntityParty:
+      description: Schema for entity party data.
+      type: object
+      allOf:
+        - $ref: '#/components/schemas/EntityIdentity'
+        - $ref: '#/components/schemas/PartyRelationship'
+
+    IndividualIdentity:
+      description: Schema for individual identity data.
+      required: [firstName, lastName, taxId, type]
+      type: object
+      properties:
+        type:
+          type: string
+          description: >
+            Indicates whether the party is an individual or an entity.
+          const: INDIVIDUAL
+        firstName:
+          type: string
+          description: >
+            First name of the individual.
+          minLength: 1
+          maxLength: 105
+          pattern: '^[a-zA-Z0-9=()*@#\s.,''_/~%$!();:&"®`\\?\-]{1,105}$'
+        middleName:
+          type: string
+          description: >
+            The middle name of the individual.
+          minLength: 1
+          maxLength: 105
+          pattern: '^[a-zA-Z0-9=()*@#\s.,''_/~%$!();:&"®`\\?\-]{1,105}$'
+        lastName:
+          type: string
+          description: >
+            The last name of the individual.
+          minLength: 1
+          maxLength: 105
+          pattern: '^[a-zA-Z0-9=()*@#\s.,''_/~%$!();:&"®`\\?\-]{1,105}$'
+        taxId:
+          type: string
+          description: >
+             Tax Identification Number for the individual or entity.
+          maxLength: 9
+
+    EntityIdentity:
+      description: Schema for entity identity data.
+      type: object
+      required: [type, name, taxId]
+      properties:
+        type:
+          type: string
+          description: >
+            Indicates whether the party is an individual or an entity.
+          const: ENTITY
+        name:
+          type: string
+          description: >
+            Entity name of the party.
+          minLength: 1
+          maxLength: 180
+          pattern: '^[\w=()*@#\s.,''\/~%$!;:&"®`\\?\-]{1,180}$'
+        taxId:
+          type: string
+          description: >
+             Tax Identification Number for the individual or entity.
+          maxLength: 9
+
+    PartyRelationship:
+      description: Schema for party relationship data.
+      type: object
+      required: [relationships]
+      properties:
+        relationships:
+          type: array
+          description: >
+            Relationship(s) this party has to the policy.
+          minItems: 1
+          maxItems: 2
+          items:
+            type: string
+            enum: [OWNER, JOINT_OWNER, ANNUITANT, JOINT_ANNUITANT, PRIMARY_BENEFICIARY, CONTINGENT_BENEFICIARY]
+
+    RMDInfoRequest:
+      type: object
+      description: >
+        Provides Required Minimum Distribution (RMD) details for the withdrawal.
+        Special Behavior:
+        - This object is conditionally required based on `transactionSubType`.
+        Rules:
+        - MUST be provided when `transactionSubType = RMD`
+        - MUST NOT be provided for any non-RMD transaction
+      properties:
+        rmdTaxYear:
+          description: >
+            The tax year this RMD withdrawal is for (for example, 2025). Used to decide which year's RMD requirement the withdrawal is satisfying.
+          type: integer
+          minimum: 1900
+          maximum: 2100
+        rmdAgeAtDistribution:
+          description: >
+            The age of the RMD owner on the distribution date, in whole years. If not sent, the carrier or platform may calculate it from date of birth.
+          type: integer
+          minimum: 0
+          maximum: 150
+        rmdSpouseDoB:
+          description: >
+            The date of birth of the spouse of owner/annuitant.
+          type: string
+          format: date
+        rmdRequestedAmount:
+          description: >
+            The portion of this withdrawal that should count toward RMD for rmdTaxYear. In many cases this will match transactionAmount.requestedAmount when the entire withdrawal is intended to satisfy RMD.
+          type: number
+          minimum: 0
+          maximum: 9999999999.99
+        rmdCalculationMethod:
+          description: >
+            The method or IRS table used to calculate the RMD. Used mainly for audit/explanation.
+          type: string
+          enum: [UNIFORM_LIFETIME_TABLE, JOINT_LIFE, SINGLE_LIFE, OTHER]
+        rmdPriorYearEndValue:
+          description: >
+            The contract value as of 12/31 of the prior year used as the base for RMD calculation. Including this allows downstream systems to re-check or explain the RMD math.
+          type: number
+          minimum: 0
+          maximum: 9999999999.99
+      required:
+        - rmdTaxYear
+        - rmdRequestedAmount
+        - rmdCalculationMethod
+    
+    RMDInfo:
+      description: >
+        Required when transactionSubType=RMD.
+        Must not be supplied for non-RMD withdrawal types.
+      allOf:
+        - $ref: '#/components/schemas/RMDInfoRequest'
+        - type: object
+          properties:
+            calculatedAnnualRmdAmount:
+              description: Calculated annual RMD amount for the tax year.
+              type: number
+              minimum: 0
+              maximum: 9999999999.99
+            rmdWithdrawalAmountThisYear:
+              description: Total dollar amount already withdrawn in the current calendar year that counts toward RMD compliance.
+              type: number
+              minimum: 0
+              maximum: 9999999999.99
+            totalRmdAmountRemaining:
+              description: Remaining dollar amount that must still be withdrawn this calendar year to fully satisfy the Required Minimum Distribution.
+              type: number
+              minimum: 0
+              maximum: 9999999999.99
+
+    FormItem:
+      type: object
+      description: >
+        Form information associated with the request.
+      required:
+        - documentControlNumber
+      properties:
+        documentControlNumber:
+          type: string
+          description: Unique identifier for the form instance.
+          minLength: 1
+          maxLength: 256
+          pattern: "^(?=.*\\S)[0-9A-Za-z*@# .,'_/~%$!();:+&\"®`\\-?]{1,256}$"
+        name:
+          type: string
+          description: Form name.
+          minLength: 1
+          maxLength: 256
+          pattern: "^(?=.*\\S)[0-9A-Za-z*@# .,'_/~%$!();:+&\"®`\\-?]{1,256}$"
+        number:
+          type: string
+          description: Provider form number (version).
+          minLength: 1
+          maxLength: 256
+          pattern: "^(?=.*\\S)[0-9A-Za-z*@# .,'_/~%$!();:+&\"®`\\-?]{1,256}$"
+
+    Warning:
+      type: object
+      description: >
+        A non-blocking warning returned with a successful response. Warnings tell
+        the requester about conditions that may affect the transaction (for example
+        an MVA, a possible IRS event, or a commission chargeback) without failing
+        the request. Clients MUST handle warning codes they do not recognize by
+        displaying the message.
+      required:
+        - code
+        - type
+        - message
+      properties:
+        code:
+          type: string
+          description: >
+            Machine-readable warning identifier.
+            - warning.MvaActive: The transaction will be subject to a positive or negative Market Value Adjustment (MVA).
+            - warning.SwdActive: Systematic withdrawals requested for the 29th, 30th, or 31st of a month will be processed on the first of the next month.
+            - warning.IrsEvent: The withdrawal may trigger an IRS early withdrawal taxable event.
+            - warning.commissionableEvent: The withdrawal may trigger a commission chargeback if the contract/premium has not been in force long enough.
+            - warning.exceedsInterestOnly: The selected withdrawal amount exceeds the interest amount of the contract.
+            - warning.pendingTransactions: Other transaction requests are in the active queue.
+            - warning.additionalInformation: Carrier-defined warning not covered by the codes above; details are in message.
+          enum:
+            - warning.MvaActive
+            - warning.SwdActive
+            - warning.IrsEvent
+            - warning.commissionableEvent
+            - warning.exceedsInterestOnly
+            - warning.pendingTransactions
+            - warning.additionalInformation
+        type:
+          type: string
+          description: Severity of the message. Currently always WARNING.
+          enum: [WARNING]
+        message:
+          type: string
+          description: >
+            Human-readable warning text suitable for display to the requester.
+            For warning.additionalInformation this carries the carrier's custom text.
+          minLength: 1
+          maxLength: 500
+
+    Error:
+      type: object
+      description: |
+        Clients decide how to react from the HTTP status (or, for an
+        embedded error, from `isRetryable`), and use `code` for specific
+        handling. Clients MUST ignore properties they do not recognize.
+
+        `message`, `userMessage`, and `validationErrors` MUST NOT contain
+        stack traces, credentials, or the values of sensitive fields such
+        as tax IDs or dates of birth; identify the field by `path` instead.
+      required:
+        - code
+        - message
+        - timestamp
+      properties:
+        code:
+          type: string
+          pattern: '^[a-z][a-z0-9_-]*\.[a-z][a-z0-9_-]*\.[a-z][a-z0-9_-]*$'
+          maxLength: 100
+          description: |
+            Machine-readable error identifier, `domain.category.subcategory`,
+            for example `fundtransfer.business.insufficient-funds`. Lowercase
+            letters, digits, hyphens, and underscores. Each specification
+            documents the codes it returns. A published code keeps its
+            meaning, so clients may switch on it; they must still handle
+            codes they do not know by HTTP status.
+          examples:
+            - fundtransfer.validation.invalid-request
+        message:
+          type: string
+          minLength: 1
+          description: |
+            Developer-facing explanation of what went wrong and, when known,
+            what to change. For logs and support, not for display to end
+            users, and not for program logic.
+          examples:
+            - transferAmount is required.
+        userMessage:
+          type: string
+          minLength: 1
+          description: |
+            Optional. Plain-language text a portal or app may show its end
+            user. No codes, field names, or internal details. Generic text
+            ("We could not complete your request. Please try again later.")
+            is fine when the problem is not the end user's to fix. If absent,
+            clients should show their own generic message.
+          examples:
+            - Some of the information you entered needs to be corrected.
+        correlationId:
+          type: string
+          description: |
+            The value of the request's correlation header, or a value the
+            server generated if the caller sent none. Required in HTTP error
+            responses. In an embedded error, the correlation ID of the
+            request that started the work, if there was one.
+          examples:
+            - 3f2c9a1e-5b7d-4e8f-9a0b-1c2d3e4f5a6b
+        timestamp:
+          type: string
+          format: date-time
+          description: When the error was detected, in UTC (RFC 3339, ending in `Z`).
+          examples:
+            - '2026-10-07T14:32:05Z'
+        httpStatus:
+          type: integer
+          minimum: 400
+          maximum: 599
+          description: |
+            Optional copy of the HTTP response status, for logs and for
+            systems that forward the body without the status line. If
+            present it MUST equal the response status, and the response
+            status wins if they differ. Omit it in embedded errors, which
+            have no HTTP status.
+          examples:
+            - 400
+        isRetryable:
+          type: boolean
+          description: |
+            Whether sending the identical request again may succeed. If
+            absent, follow HTTP conventions: retry 429 and 503 after
+            `Retry-After`, and do not retry other 4xx. A 5xx on a request
+            that is not idempotent (such as a POST that moves money) may
+            have taken effect, so check the resource's status before
+            resubmitting.
+        validationErrors:
+          type: array
+          minItems: 1
+          description: |
+            The individual problems behind this error, such as each invalid
+            field or failed business rule. Omit when there is only the
+            top-level error. Entries do not nest, and they never change the
+            HTTP status: the top-level `code` describes the failure as a
+            whole.
+          items:
+            $ref: '#/components/schemas/ValidationError'
+
+    ValidationError:
+      type: object
+      description: One specific problem within an `Error`.
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+          pattern: '^[a-z][a-z0-9_-]*\.[a-z][a-z0-9_-]*\.[a-z][a-z0-9_-]*$'
+          maxLength: 100
+          description: Machine-readable identifier for this problem, in the same format as `Error.code`.
+          examples:
+            - fundtransfer.validation.required
+        message:
+          type: string
+          minLength: 1
+          description: Developer-facing explanation of this problem.
+          examples:
+            - transferAmount is required.
+        userMessage:
+          type: string
+          minLength: 1
+          description: Optional end-user text for this problem, suitable for showing next to the related input.
+          examples:
+            - Enter an amount to transfer.
+        path:
+          type: string
+          description: |
+            JSON Pointer (RFC 6901) to the field in the request body, such as
+            `/owners/0/taxId`. Omit when the problem is not tied to one
+            field.
+          examples:
+            - /transferAmount
