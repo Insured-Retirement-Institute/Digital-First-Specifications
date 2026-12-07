@@ -2,7 +2,7 @@ openapi: "3.1.0"
 info:
   title: "Annuity Application Status Push Notifications"
   description: "Webhooks for notifying about changes in annuity application status"
-  version: "2.1.0"
+  version: "2.2.0"
   license:
     name: "MIT"
     url: "https://github.com/Insured-Retirement-Institute/Pending-Case/blob/main/LICENSE"
@@ -709,7 +709,7 @@ webhooks:
   fundingSourceTypeUpdated:
     post:
       summary: "Funding Source Type Updated Notification"
-      description: "Webhook fired when funding source type is determined"
+      description: "Webhook fired when funding source type is determined, including when a source previously reported as UNKNOWN is updated to its actual type"
       tags:
         - "Funding Notifications"
       parameters:
@@ -1617,7 +1617,7 @@ components:
                   - "PAYROLL_DEDUCTION"
                   - "WIRE_TRANSFER"
               type:
-                description: "Funding source type"
+                description: "Funding source type. Use UNKNOWN when the carrier has received the application but the specific contribution type has not yet been identified; send the fundingSourceTypeUpdated notification with the actual value once known."
                 type: "string"
                 enum:
                   - "CONTRIBUTION"
@@ -1629,6 +1629,7 @@ components:
                   - "NON_QUALIFIED_TRANSFER_OF_ASSETS"
                   - "PARTIAL1035_EXCHANGE"
                   - "QUALIFIED_TRANSFER"
+                  - "UNKNOWN"
               isActionNeeded:
                 description: "Indicator that at least one section requires action"
                 type: "boolean"
