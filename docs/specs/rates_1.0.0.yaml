@@ -1,0 +1,1013 @@
+openapi: 3.1.0
+info:
+  title: IRI Rate API
+  version: 1.0.0
+  description: |
+    ## IRI Rate API
+
+    The Rate API transmits current and upcoming rate values for annuity products so that
+    downstream workflows can consume consistent, interoperable rate data without maintaining
+    carrier-specific translation logic.
+
+    ### Two-API Design
+
+    The Rate API works in conjunction with the **Product Dictionary API**:
+
+    - **Product Dictionary API** — provides stable identifiers and reference data for products,
+      surrender periods, premium bands, strategies, and features. Consumers onboard strategy
+      definitions once using this API.
+    - **Rate API** — transmits the economic parameters (rate values) associated with those
+      previously identified strategies. It does not re-transmit structural or definitional data.
+
+    ### Push and Pull
+
+    This document describes the API a carrier (Data Provider) implements:
+
+    - **Pull** — the `paths` the carrier hosts. Solution providers (Requestors) call
+      `GET /v1/product-rates/{id}` with `modifiedFrom` / `modifiedTo` to retrieve changes.
+    - **Push** — the `webhooks` the carrier sends. When a rate is published or corrected, the
+      carrier POSTs the same `ProductRate` entries to the URL each Requestor registered out of band.
+
+    Carriers that push must also support pull, so Requestors can reconcile any missed delivery.
+    See [Push and Pull Mechanisms](../docs/push-and-pull-mechanisms.md) and
+    [Security Considerations](../docs/security-considerations-for-api-interactions.md).
+
+    ### Strategy Representation Standard
+
+    Rate payloads represent strategies as a collection of typed `components`, each carrying a
+    decimal `value`. The approved component types, valid combinations, and the canonical
+    representation for each strategy design are governed by the
+    **Strategy Representation Standard**.
+
+    Key principles:
+
+    - **Minimal Economic Representation** — only parameters that appear on a carrier's
+      published rate sheet belong in the Rates API. Underliers, crediting methods, observation
+      schedules, and payoff formulas are intentionally excluded.
+    - **Canonical Representation** — every strategy type has exactly one approved component
+      combination. Carriers may not substitute alternative combinations, even if economically
+      equivalent.
+    - **Governed Evolution** — new strategy designs are approved by the governance committee
+      before they may be used. Once approved, the representation is canonical for all carriers
+      offering that payoff structure.
+
+    See [Strategy Representation Standard](./docs/strategy-representation-standard.md) for the
+    full governance document, component type reference, and Approved Strategy Representation
+    Catalog.
+externalDocs:
+  description: Strategy Representation Standard
+  url: ./docs/strategy-representation-standard.md
+paths:
+  /v1/product-dictionary:
+    get:
+      description: Returns a paginated list of all products in the dictionary that the caller is authorised to see.
+      operationId: ListProducts
+      parameters:
+      - name: idSource
+        in: query
+        description: Return only products with this idSource (e.g. CUSIP).
+        schema:
+          type: string
+          description: Return only products with this idSource (e.g. CUSIP).
+      - name: offset
+        in: query
+        description: Zero-based offset of the first item to return (default 0).
+        schema:
+          type: number
+          description: Zero-based offset of the first item to return (default 0).
+      - name: limit
+        in: query
+        description: Maximum number of items to return per page (default 50).
+        schema:
+          type: number
+          description: Maximum number of items to return per page (default 50).
+      - name: correlationId
+        in: header
+        description: Optional correlation identifier for cross-system tracing.
+        schema:
+          type: string
+          description: Optional correlation identifier for cross-system tracing.
+      responses:
+        '200':
+          description: ListProducts 200 response
+          headers:
+            correlationId:
+              description: Echoed correlation identifier from the request.
+              schema:
+                type: string
+                description: Echoed correlation identifier from the request.
+            Api-Version:
+              $ref: '#/components/headers/Api-Version'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListProductsResponseContent'
+        '400':
+          description: ClientError 400 response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: UnauthorizedError 401 response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: ForbiddenError 403 response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NotFoundError 404 response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: ServerError 500 response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/product-dictionary/{id}:
+    get:
+      description: Returns a single product by its internal id.
+      operationId: GetProduct
+      parameters:
+      - name: id
+        in: path
+        schema:
+          type: string
+        required: true
+      - name: correlationId
+        in: header
+        description: Optional correlation identifier for cross-system tracing.
+        schema:
+          type: string
+          description: Optional correlation identifier for cross-system tracing.
+      responses:
+        '200':
+          description: GetProduct 200 response
+          headers:
+            correlationId:
+              description: Echoed correlation identifier from the request.
+              schema:
+                type: string
+                description: Echoed correlation identifier from the request.
+            Api-Version:
+              $ref: '#/components/headers/Api-Version'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetProductResponseContent'
+        '400':
+          description: ClientError 400 response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: UnauthorizedError 401 response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: ForbiddenError 403 response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NotFoundError 404 response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: ServerError 500 response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/product-rates/{id}:
+    get:
+      description: 'Returns rate information for a single product identified by its id.
+
+        Use the product dictionary endpoints to resolve surrender period, premium band,
+        and strategy identifiers in the response.
+
+
+        To poll for changes, use `modifiedFrom` / `modifiedTo` with an overlapping
+
+        trailing window and idempotent upserts. See docs/push-and-pull-mechanisms.md.
+
+
+        All query parameters accept a single value only. If a query parameter is
+
+        repeated (e.g. `?scope=NEW_BUSINESS&scope=GMIR`), the server will reject
+
+        the request with a 400 ValidationError. Clients must supply at most one
+
+        value per parameter.'
+      operationId: GetProductRate
+      parameters:
+      - name: id
+        in: path
+        description: Product identifier from the product dictionary.
+        schema:
+          type: string
+          description: Product identifier from the product dictionary.
+        required: true
+      - name: scope
+        in: query
+        description: Rate scope to retrieve (e.g. NEW_BUSINESS, GMIR). Single value only.
+        schema:
+          $ref: '#/components/schemas/RateScope'
+      - name: effectiveDate
+        in: query
+        description: 'Effective date filter (yyyy-MM-dd). Returns the rate effective on this date.
+
+          Single value only.'
+        schema:
+          type: string
+          format: date
+          description: 'Effective date filter (yyyy-MM-dd). Returns the rate effective on this date.
+
+            Single value only.'
+      - name: modifiedFrom
+        in: query
+        description: >-
+          Return entries whose `modified` is at or after this instant (RFC 3339
+          date-time, UTC offset mandatory). Does not imply an effective-date
+          filter: entries with a future `effectiveDate` are returned. Single value
+          only.
+        schema:
+          type: string
+          format: date-time
+          pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$
+      - name: modifiedTo
+        in: query
+        description: >-
+          Return entries whose `modified` is at or before this instant (RFC 3339
+          date-time, UTC offset mandatory). Does not imply an effective-date
+          filter. Single value only.
+        schema:
+          type: string
+          format: date-time
+          pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$
+      - name: correlationId
+        in: header
+        description: Optional correlation identifier for cross-system tracing.
+        schema:
+          type: string
+          description: Optional correlation identifier for cross-system tracing.
+      responses:
+        '200':
+          description: GetProductRate 200 response
+          headers:
+            correlationId:
+              description: Echoed correlation identifier from the request.
+              schema:
+                type: string
+                description: Echoed correlation identifier from the request.
+            Api-Version:
+              $ref: '#/components/headers/Api-Version'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetProductRateResponseContent'
+        '400':
+          description: ClientError 400 response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: UnauthorizedError 401 response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: ForbiddenError 403 response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NotFoundError 404 response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: ServerError 500 response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+webhooks:
+  productRatesPublished:
+    post:
+      description: 'Sent by the carrier (Data Provider) to a solution provider (Requestor) when rates
+        are published or corrected. Hosted by the Requestor at the URL it registered with the
+        carrier out of band; carriers must not accept a callback URL supplied per request.
+
+
+        Each entry is identical to a `GetProductRate` entry. Receivers upsert each entry and
+        ignore any entry whose `modified` is at or before the stored `modified`, so retried and
+        out-of-order deliveries are safe.
+
+
+        Receivers respond 2xx only after the batch is durably stored. A 2xx ends delivery; the
+        carrier must not retry it. 400, 401 and 403 are final and must not be retried. Any other
+        non-2xx response, or a timeout, is retried with exponential backoff (at least 5 attempts
+        over at least 24 hours). If delivery still fails, Requestors recover through
+        `GetProductRate` with `modifiedFrom`. See docs/push-and-pull-mechanisms.md.'
+      operationId: ReceiveProductRates
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        description: Unique per delivery and unchanged across retries of that delivery, so receivers can discard duplicates.
+        schema:
+          type: string
+          description: Unique per delivery and unchanged across retries of that delivery, so receivers can discard duplicates.
+        required: true
+      - name: X-Signature-SHA256
+        in: header
+        description: 'Hex-encoded HMAC-SHA256 of `{X-Signature-Timestamp}.{raw request body}`, keyed with
+          the shared secret exchanged at registration. Receivers must verify it before processing
+          the payload, and reject it with 401 if it does not match.'
+        schema:
+          type: string
+          description: Hex-encoded HMAC-SHA256 signature of the timestamp and raw request body.
+        required: true
+      - name: X-Signature-Timestamp
+        in: header
+        description: 'Unix time in seconds when the delivery was signed. Receivers reject deliveries
+          more than 5 minutes old with 401, to prevent replay.'
+        schema:
+          type: integer
+          description: Unix time in seconds when the delivery was signed.
+        required: true
+      - name: correlationId
+        in: header
+        description: Optional correlation identifier for cross-system tracing.
+        schema:
+          type: string
+          description: Optional correlation identifier for cross-system tracing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReceiveProductRatesRequestContent'
+      responses:
+        '200':
+          description: ReceiveProductRates 200 response. Delivery acknowledged; the carrier must not retry.
+          headers:
+            correlationId:
+              description: Echoed correlation identifier from the request.
+              schema:
+                type: string
+                description: Echoed correlation identifier from the request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReceiveProductRatesResponseContent'
+        '400':
+          description: ClientError 400 response. The payload is malformed or fails validation. Do not retry.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: UnauthorizedError 401 response. Signature missing, invalid or expired. Do not retry.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: ForbiddenError 403 response. The carrier is not authorized to update a product or variation in the batch. Do not retry.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: ThrottlingError 429 response. Retry after the `Retry-After` interval.
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying.
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: ServerError 500 response. Retry with exponential backoff.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+components:
+  headers:
+    Api-Version:
+      description: Minor/patch version of the API that served this response.
+      schema:
+        type: string
+  schemas:
+    ComponentType:
+      type: string
+      description: |
+        Crediting strategy component type. Values are expressed as decimals (0.10 = 10%).
+        A value of 9999 means uncapped/infinite.
+
+        **Strategy Components** — define the performance ceiling or participation:
+        - `CAP` — cap rate; maximum return limit
+        - `PARTICIPATION` — participation rate; percentage of index gain credited
+        - `SPREAD` — spread rate; deduction from index return
+        - `FIXED` — fixed rate; guaranteed credit independent of index performance
+        - `PERFORMANCE_TRIGGER` — trigger level for threshold-based crediting
+        - `TIER` — tier threshold; used in approved tiered representations
+
+        **Downside Protection Components** — define loss protection:
+        - `BUFFER` — percentage of loss absorbed before client exposure begins
+        - `FLOOR` — maximum permitted loss over the term (positive decimal, e.g. 0.20 = -20% floor)
+        - `BARRIER` — downside threshold beyond which losses are incurred
+        - `DOWNSIDE_PARTICIPATION` — percentage of index loss applied to the client
+
+        **Miscellaneous Components**:
+        - `ANNUAL_FEE` — annual strategy fee (e.g. 0.01 = 1.00% annual fee)
+
+        **Conventions**:
+        - The absence of any downside component implies full downside protection.
+        - For a fully unprotected strategy use `DOWNSIDE_PARTICIPATION` with value = 1.
+        - Approved component combinations per strategy type are defined in the Strategy
+          Representation Standard.
+      externalDocs:
+        description: Strategy Representation Standard — component types and approved catalog
+        url: ./docs/strategy-representation-standard.md
+      enum:
+      - CAP
+      - PARTICIPATION
+      - SPREAD
+      - FIXED
+      - PERFORMANCE_TRIGGER
+      - TIER
+      - BUFFER
+      - FLOOR
+      - BARRIER
+      - DOWNSIDE_PARTICIPATION
+      - ANNUAL_FEE
+    ErrorResponse:
+      type: object
+      description: Standard error response body per IRI Digital-First-Specifications.
+      properties:
+        httpStatus:
+          type: number
+          description: Numeric HTTP status code (400–599).
+        code:
+          type: string
+          description: 'Machine-readable structured identifier in domain.category.subcategory format
+
+            (e.g. "rates.validation.missing-field").'
+        timestamp:
+          type: string
+          format: date-time
+          description: Timestamp when the error was generated.
+        correlationId:
+          type: string
+          description: Carries forward the inbound request's correlationId for cross-system tracing.
+        message:
+          type: string
+          description: Developer-focused technical explanation.
+        userMessage:
+          type: string
+          description: End-user-friendly explanation, safe to display in portals.
+        isRetryable:
+          type: boolean
+          description: 'Whether sending the identical request again may succeed.
+
+            If absent, follow HTTP conventions: retry 429 and 503 after `Retry-After`, and do not
+            retry other 4xx.'
+        validationErrors:
+          type: array
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          minItems: 1
+          description: 'Individual problems behind the error. The top-level `code` describes the
+            failure as a whole.
+
+            Omit when there is only the top-level error.'
+      required:
+      - code
+      - correlationId
+      - httpStatus
+      - message
+      - timestamp
+      - userMessage
+    Feature:
+      type: object
+      description: An optional rider or product feature (e.g. "GWBL Rider").
+      properties:
+        id:
+          type: string
+          description: Stable identifier referenced by rate payloads.
+        displayName:
+          type: string
+          description: Human-readable feature / rider name.
+        effectiveDate:
+          type: string
+          format: date
+          description: Date the feature became available (yyyy-MM-dd).
+        expiryDate:
+          type: string
+          format: date
+          description: Date the feature is no longer available (yyyy-MM-dd). Absent means open-ended.
+        applicableJurisdictions:
+          type: array
+          items:
+            type: string
+            pattern: ^[A-Z]{2}-[A-Z0-9]{1,3}$
+            description: ISO 3166-2 jurisdiction code — always country + subdivision (e.g. "US-CA", "US-TX").
+          description: 'ISO 3166-2 jurisdiction codes in which the feature is available.
+
+            When absent the feature is available in all jurisdictions.'
+      required:
+      - displayName
+      - effectiveDate
+      - id
+    GetProductResponseContent:
+      type: object
+      properties:
+        product:
+          $ref: '#/components/schemas/Product'
+      required:
+      - product
+    GetProductRateResponseContent:
+      type: object
+      properties:
+        rates:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductRate'
+          minItems: 1
+      required:
+      - rates
+    IdSource:
+      type: string
+      description: Source system that minted a product identifier.
+      enum:
+      - CUSIP
+      - INTERNAL
+    ListProductsResponseContent:
+      type: object
+      properties:
+        products:
+          type: array
+          items:
+            $ref: '#/components/schemas/Product'
+          minItems: 1
+        metadata:
+          $ref: '#/components/schemas/PaginationMetadata'
+      required:
+      - metadata
+      - products
+    PaginationMetadata:
+      type: object
+      description: Offset-based pagination metadata included in list responses.
+      properties:
+        offset:
+          type: number
+          description: Zero-based offset of the first item in the current page.
+        limit:
+          type: number
+          description: Maximum number of items requested for this page.
+        nextOffset:
+          type: number
+          description: Offset to use for the next page. Absent when there are no more pages.
+        totalCount:
+          type: number
+          description: Total number of items across all pages. May be absent if the total is unknown.
+      required:
+      - limit
+      - offset
+    PremiumBand:
+      type: object
+      description: 'A premium-amount tier that qualifies a contract into a specific rate band.
+
+
+        Invariants (enforced by the server, not the schema):
+
+        - `premiumFrom` of each band must be strictly greater than `premiumTo` of the previous band.
+
+        - No two bands may share an overlapping premium range.
+
+        - Together the bands should cover the full intended premium range without gaps.'
+      properties:
+        id:
+          type: string
+          description: Stable identifier referenced by rate payloads.
+        premiumFrom:
+          type: number
+          description: Minimum premium (inclusive) required to qualify for this band.
+          format: double
+        premiumTo:
+          type: number
+          description: 'Maximum premium (inclusive) for this band.
+
+            When absent there is no upper limit.'
+          format: double
+      required:
+      - id
+      - premiumFrom
+    Product:
+      type: object
+      description: Full product record as stored in the product dictionary.
+      properties:
+        id:
+          type: string
+          description: Internal stable identifier for this product record.
+        idSource:
+          $ref: '#/components/schemas/IdSource'
+        revisionId:
+          type: string
+          description: Identifier of this revision of the product record. For troubleshooting and referencing a specific revision.
+        displayName:
+          type: string
+          description: Human-readable product name.
+        variationId:
+          type: string
+          description: Populated only when this record is a variation of a generic product.
+        associatedFirmCode:
+          type: string
+          description: DTCC member code identifying a distributor-specific variation.
+        associatedFirmName:
+          type: string
+          description: Human-readable name of the DTCC member / distributor.
+        effectiveDate:
+          type: string
+          format: date
+          description: Date the product became available for new business (yyyy-MM-dd).
+        expiryDate:
+          type: string
+          format: date
+          description: 'Date after which the product is no longer available for new business (yyyy-MM-dd).
+
+            Absent means open-ended.'
+        applicableJurisdictions:
+          type: array
+          items:
+            type: string
+            pattern: ^[A-Z]{2}-[A-Z0-9]{1,3}$
+            description: ISO 3166-2 jurisdiction code — always country + subdivision (e.g. "US-CA", "US-TX").
+          description: 'ISO 3166-2 jurisdiction codes in which the product is available.
+
+            When absent the product is assumed available in all jurisdictions.'
+        surrenderPeriods:
+          type: array
+          items:
+            $ref: '#/components/schemas/SurrenderPeriod'
+          minItems: 1
+        premiumBands:
+          type: array
+          items:
+            $ref: '#/components/schemas/PremiumBand'
+          minItems: 1
+        strategies:
+          type: array
+          items:
+            $ref: '#/components/schemas/Strategy'
+          minItems: 1
+        features:
+          type: array
+          items:
+            $ref: '#/components/schemas/Feature'
+      required:
+      - displayName
+      - effectiveDate
+      - id
+      - idSource
+      - premiumBands
+      - revisionId
+      - strategies
+      - surrenderPeriods
+    ProductRate:
+      type: object
+      description: 'A rate entry for a single product covering one or more surrender period /
+
+        premium band combinations and their associated strategy components.'
+      if:
+        properties:
+          referenceSource:
+            const: ACORD
+        required:
+        - referenceSource
+      then:
+        required:
+        - premiumBands
+      properties:
+        id:
+          type: string
+          description: Product identifier. Where its definition is referenced from is indicated by referenceSource.
+        referenceSource:
+          $ref: '#/components/schemas/ReferenceSource'
+        revisionId:
+          type: string
+          description: Identifier of this revision of the rate entry. For troubleshooting and referencing a specific rate revision.
+        variationId:
+          type: string
+          description: Distributor- or carrier-specific product variation identifier.
+        rateVariationId:
+          type: string
+          description: Firm-specific rate variation identifier (e.g. a firm override identifier).
+        scope:
+          $ref: '#/components/schemas/RateScope'
+        effectiveDate:
+          type: string
+          format: date
+          description: Date the rate takes effect in the market (yyyy-MM-dd).
+        expiryDate:
+          type: string
+          format: date
+          description: 'Date the rate is no longer available.
+
+            If absent, the rate is valid until a new one is published or received.'
+        sweepDate:
+          type: string
+          format: date
+          description: 'Date funds allocated to a strategy begin earning interest.
+
+            If absent, assumed equal to effectiveDate.'
+        publishingDate:
+          type: string
+          format: date
+          description: Date a future rate may be publicized as upcoming.
+        created:
+          type: string
+          format: date-time
+          pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$
+          description: >-
+            Instant when this rate entry was created (RFC 3339 date-time; the UTC
+            offset is mandatory, e.g. `2026-09-20T16:50:00Z`). For downstream
+            change tracking. On creation, `created` equals `modified`.
+        modified:
+          type: string
+          format: date-time
+          pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$
+          description: >-
+            Instant when this rate entry was last modified (RFC 3339 date-time; the
+            UTC offset is mandatory, e.g. `2026-09-20T16:50:00Z`). For downstream
+            change tracking. Set to the actual instant of modification. Advances
+            only when a consumer-visible rate value changes (a cosmetic republish
+            must not advance it), never decreases, and is always at or after
+            `created`.
+        premiumBands:
+          type: array
+          items:
+            $ref: '#/components/schemas/PremiumBand'
+          minItems: 1
+          description: >-
+            Premium band definitions that this rate's `bandId` values resolve
+            against. Normally sourced from the Product Dictionary and omitted here.
+            REQUIRED when `referenceSource` is `ACORD`, because the ACORD spec does
+            not capture premium bands, so the payload must carry them to be
+            self-contained.
+        rates:
+          type: array
+          items:
+            $ref: '#/components/schemas/RateGroup'
+          minItems: 1
+          description: 'Rate values grouped by surrender period and premium band combinations.
+
+            Each group contains the strategies and their component rates.'
+      required:
+      - created
+      - effectiveDate
+      - id
+      - modified
+      - rates
+      - referenceSource
+      - revisionId
+      - scope
+    RateComponent:
+      type: object
+      description: |
+        A single rate component — the atomic unit of strategy rate transmission.
+
+        Values are expressed as decimals (0.25 = 25%). A value of 9999 means uncapped.
+        The absence of a downside component implies full downside protection.
+
+        The set of components for a strategy must match the approved combination defined
+        in the Strategy Representation Standard. Carriers may not substitute alternative
+        component combinations, even if economically equivalent. See the
+        [Approved Strategy Representation Catalog](./docs/strategy-representation-standard.md#approved-strategy-representation-catalog)
+        for the canonical representation of each strategy type.
+      properties:
+        type:
+          $ref: '#/components/schemas/ComponentType'
+        value:
+          type: number
+          description: Rate value as a decimal. 9999 = uncapped/infinite.
+          format: double
+      required:
+      - type
+      - value
+    RateDeliveryResult:
+      type: object
+      description: The outcome for one pushed rate entry.
+      properties:
+        id:
+          type: string
+          description: Product identifier of the pushed entry.
+        revisionId:
+          type: string
+          description: Revision identifier of the pushed entry.
+        status:
+          $ref: '#/components/schemas/RateDeliveryStatus'
+      required:
+      - id
+      - revisionId
+      - status
+    RateDeliveryStatus:
+      type: string
+      description: |
+        What the receiver did with a pushed rate entry.
+        - `APPLIED` — the entry was stored.
+        - `UNCHANGED` — the entry matches what is already stored; nothing changed.
+        - `STALE` — the entry's `modified` is older than the stored one, so it was ignored.
+      enum:
+      - APPLIED
+      - UNCHANGED
+      - STALE
+    RateGroup:
+      type: object
+      description: 'A grouping of strategies keyed by a specific surrender period and premium band.
+
+        Both identifiers are defined in the product dictionary.'
+      properties:
+        bandId:
+          type: string
+          description: Premium band identifier from the product dictionary.
+        surrenderPeriodId:
+          type: string
+          description: Surrender period identifier from the product dictionary.
+        strategies:
+          type: array
+          items:
+            $ref: '#/components/schemas/RateStrategy'
+          minItems: 1
+          description: Strategies and their rate components for this band/period combination.
+      required:
+      - bandId
+      - strategies
+      - surrenderPeriodId
+    ReceiveProductRatesRequestContent:
+      type: object
+      description: A batch of rate entries pushed by the carrier.
+      properties:
+        rates:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductRate'
+          minItems: 1
+          maxItems: 500
+      required:
+      - rates
+    ReceiveProductRatesResponseContent:
+      type: object
+      description: The receiver's outcome for each entry in the pushed batch, in request order.
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/RateDeliveryResult'
+      required:
+      - results
+    ReferenceSource:
+      type: string
+      description: Where the product definition referenced by a rate entry should be looked up.
+      enum:
+      - PRODUCT_DICTIONARY
+      - ACORD
+    RateScope:
+      type: string
+      description: Scope of the rate being communicated.
+      enum:
+      - NEW_BUSINESS
+      - GMIR
+      - BAILOUT
+    RateStrategy:
+      type: object
+      description: |
+        A strategy within a rate group, identified by its product dictionary id,
+        with optional jurisdiction scoping and an associated feature.
+
+        The `components` array must contain exactly the approved component combination for
+        this strategy's type as defined in the Strategy Representation Standard. No
+        substitutions are permitted — canonical representation is required for
+        industry-wide interoperability.
+      properties:
+        id:
+          type: string
+          description: Strategy identifier from the product dictionary.
+        applicableJurisdictions:
+          type: array
+          items:
+            type: string
+            pattern: ^[A-Z]{2}-[A-Z0-9]{1,3}$
+            description: ISO 3166-2 jurisdiction code — always country + subdivision (e.g. "US-CA", "US-TX").
+          description: 'ISO 3166-2 jurisdictions this strategy rate applies to.
+
+            If absent, applies to all jurisdictions.'
+        featureIds:
+          type: array
+          items:
+            type: string
+          description: Optional feature identifiers (e.g. riders) associated with this strategy rate.
+        components:
+          type: array
+          items:
+            $ref: '#/components/schemas/RateComponent'
+          minItems: 1
+          description: Rate components that define the strategy's performance parameters.
+      required:
+      - components
+      - id
+    Strategy:
+      type: object
+      description: A crediting strategy available on the product (e.g. "1-Year Point-to-Point").
+      properties:
+        id:
+          type: string
+          description: Stable identifier referenced by rate payloads.
+        displayName:
+          type: string
+          description: Human-readable strategy name.
+        effectiveDate:
+          type: string
+          format: date
+          description: Date the strategy became available (yyyy-MM-dd).
+        expiryDate:
+          type: string
+          format: date
+          description: Date the strategy is no longer available (yyyy-MM-dd). Absent means open-ended.
+        applicableJurisdictions:
+          type: array
+          items:
+            type: string
+            pattern: ^[A-Z]{2}-[A-Z0-9]{1,3}$
+            description: ISO 3166-2 jurisdiction code — always country + subdivision (e.g. "US-CA", "US-TX").
+          description: 'ISO 3166-2 jurisdiction codes in which the strategy is available.
+
+            When absent the strategy is available in all jurisdictions.'
+      required:
+      - displayName
+      - effectiveDate
+      - id
+    ValidationError:
+      type: object
+      description: One problem behind a failed request, reported in `ErrorResponse.validationErrors`.
+      properties:
+        code:
+          type: string
+          maxLength: 100
+          pattern: ^[a-z][a-z0-9_-]*\.[a-z][a-z0-9_-]*\.[a-z][a-z0-9_-]*$
+          description: 'Machine-readable identifier in domain.category.subcategory format
+            (e.g. "rates.validation.missing-field").'
+        message:
+          type: string
+          minLength: 1
+          description: Developer-focused explanation of this problem.
+        userMessage:
+          type: string
+          minLength: 1
+          description: End-user-friendly text for this problem, suitable for showing next to the related input.
+        path:
+          type: string
+          description: 'JSON Pointer (RFC 6901) to the request-body field this problem relates to
+            (e.g. "/rates/0/effectiveDate").
+
+            Omit when the problem is not tied to one field.'
+      required:
+      - code
+      - message
+    SurrenderPeriod:
+      type: object
+      description: A named surrender-charge period associated with a product.
+      properties:
+        id:
+          type: string
+          description: Stable identifier referenced by rate payloads.
+        period:
+          type: string
+          pattern: ^(2[0-5]|1[0-9]|[0-9])y$
+          description: Duration in years (e.g. "0y", "3y", "10y") up to 25y.
+      required:
+      - id
+      - period
