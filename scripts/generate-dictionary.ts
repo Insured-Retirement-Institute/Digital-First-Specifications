@@ -233,7 +233,14 @@ function mergeAllOfSchemas(schemas: Schema[]): { merged: Schema; issues: string[
     let schema = rawSchema;
     if (rawSchema.allOf && rawSchema.allOf.length > 0) {
       const nested = mergeAllOfSchemas([
-        { type: rawSchema.type, properties: rawSchema.properties, required: rawSchema.required, description: rawSchema.description },
+        {
+          type: rawSchema.type,
+          properties: rawSchema.properties,
+          required: rawSchema.required,
+          description: rawSchema.description,
+          oneOf: rawSchema.oneOf,
+          anyOf: rawSchema.anyOf
+        },
         ...rawSchema.allOf
       ]);
       issues.push(...nested.issues);
@@ -250,6 +257,21 @@ function mergeAllOfSchemas(schemas: Schema[]): { merged: Schema; issues: string[
 
     if (schema.required) {
       merged.required = [...(merged.required || []), ...schema.required];
+    }
+
+    // Keep oneOf/anyOf from allOf members. Without this, a field defined as
+    // allOf[ <a schema that is oneOf several shapes> ] (for example the
+    // Beneficiary Replacement payload: allOf[BeneficiaryEvent], where
+    // BeneficiaryEvent is oneOf Proposed/Booked/Rejected) loses all of its
+    // fields, because the oneOf was silently dropped here.
+    for (const key of ['oneOf', 'anyOf'] as const) {
+      const branches = schema[key];
+      if (!branches || branches.length === 0) continue;
+      if (merged[key]) {
+        issues.push(`allOf combines more than one ${key}; only the first is documented`);
+      } else {
+        merged[key] = branches;
+      }
     }
 
     // Copy other relevant properties
@@ -297,7 +319,9 @@ function flattenSchema(
       type: schema.type,
       properties: schema.properties,
       required: schema.required,
-      description: schema.description
+      description: schema.description,
+      oneOf: schema.oneOf,
+      anyOf: schema.anyOf
     };
     const { merged, issues: mergeIssues } = mergeAllOfSchemas([selfSchema, ...schema.allOf]);
     issues.push(...mergeIssues);
@@ -761,6 +785,18 @@ async function generateDataDictionary(): Promise<void> {
     };
 
     for (const { api: memberApi } of members) {
+      // Name every component schema up front. Dereferencing replaces each $ref
+      // with the component object itself, so without this step those objects
+      // have no name and show as "inline/anonymous" in the schemaName column
+      // and in the "variant:" labels that tell oneOf shapes apart.
+      if (memberApi.components?.schemas) {
+        for (const [name, schema] of Object.entries(memberApi.components.schemas)) {
+          if (schema && typeof schema === 'object' && !schemaNameCache.has(schema)) {
+            schemaNameCache.set(schema, name);
+          }
+        }
+      }
+
       // Process REST paths
       if (memberApi.paths) {
         for (const [pathUrl, pathItem] of Object.entries(memberApi.paths)) {
