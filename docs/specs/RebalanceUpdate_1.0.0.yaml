@@ -26,7 +26,7 @@ paths:
             examples:
               AR_Update_Example_Full:
                 value:
-                  effectiveDate: 2026-06-15
+                  effectiveDate: "2026-06-15"
                   nsccParticipantId: "NSCC998877"
                   cusip: "123AB4567"
                   actionIndicator: "O"
@@ -34,11 +34,11 @@ paths:
                     productCode: "AR-001"
                     arrangementType: "ASSET_REBALANCING"
                     arrangementSubType: "STANDARD_REBALANCE"
-                    startDate: 2026-06-15
-                    endDate: 2030-06-15
+                    startDate: "2026-06-15"
+                    endDate: "2030-06-15"
                     destinationTransferAmountType: "PERCENT"
                     frequency: "MONTHLY"
-                    nextTransactionDate: 2026-07-15
+                    nextTransactionDate: "2026-07-15"
                   funds:
                     transferToFunds:
                       - fundId: "DST-FUND-101"
