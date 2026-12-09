@@ -37,6 +37,7 @@
                         <option value="indexperformancelock">Index Performance Lock API</option>
                         <option value="rebalance">Rebalance API</option>
                         <option value="systematicinvestment">Systematic Investment API</option>
+                        <option value="rates">Rates API</option>
                         <!-- Add more options as you add more APIs -->
                     </select>
                 </div>
@@ -365,6 +366,15 @@
                                 label: "Step 2: Systematic Investment Update API"
                             }
                         ]
+                    }
+                }
+            },
+            "rates": {
+                name: "Rates API",
+                versions: {
+                    "v1": {
+                        path: "specs/rates_1.0.0.yaml",
+                        displayName: "v1.0.0"
                     }
                 }
             },
