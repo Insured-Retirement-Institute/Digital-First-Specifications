@@ -403,7 +403,8 @@
                 versions: {
                     "v1": {
                         path: "specs/bookofbusiness_1.0.0.yaml",
-                        displayName: "v1.0.0"
+                        displayName: "v1.0.0",
+                        hideErrorCodes: true
                     }
                 }
             },
@@ -600,6 +601,27 @@
             if (versionDef?.parts) {
                 buildCombinedSpec(versionDef)
                     .then(spec => { window.ui = SwaggerUIBundle({ ...swaggerOptions, spec: spec }); })
+                    .catch(err => {
+                        document.getElementById('swagger-ui').innerHTML =
+                            '<p style="padding:2rem">Unable to load this API: ' + err.message + '</p>';
+                    });
+            } else if (versionDef?.hideErrorCodes) {
+                // Only for versions marked hideErrorCodes: true above. Loads the
+                // file here so the "Error codes" section of the overview can be
+                // left out of this page; the YAML file itself is unchanged.
+                fetch(apiPath)
+                    .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+                    .then(text => {
+                        const spec = jsyaml.load(text);
+                        if (spec?.info?.description) {
+                            spec.info.description = spec.info.description
+                                .replace(/^#{1,6}[ \t]*Error codes[ \t]*$[\s\S]*?(?=^#{1,2}[ \t]|(?![\s\S]))/im, '')
+                                .trim();
+                        }
+                        window.ui = SwaggerUIBundle({ ...swaggerOptions, spec: spec });
+                        // Keep the spec file name link under the title.
+                        window.ui.specActions.updateUrl(apiPath);
+                    })
                     .catch(err => {
                         document.getElementById('swagger-ui').innerHTML =
                             '<p style="padding:2rem">Unable to load this API: ' + err.message + '</p>';
