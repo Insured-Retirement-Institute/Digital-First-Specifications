@@ -1766,7 +1766,7 @@ components:
             - COMMISSIONABLE_EVENT: The withdrawal may trigger a commission chargeback if the contract/premium has not been in force long enough.
             - EXCEEDS_INTEREST_ONLY: The selected withdrawal amount exceeds the interest amount of the contract.
             - PENDING_TRANSACTIONS: Other transaction requests are in the active queue.
-            - ADDITIONAL_INFORMATION: Carrier-defined warning not covered by the codes above; details are in message.
+            - OTHER: Carrier-defined warning not covered by the codes above; describe it in codeOtherDescription.
           enum:
             - MVA_ACTIVE
             - SWD_ACTIVE
@@ -1774,7 +1774,14 @@ components:
             - COMMISSIONABLE_EVENT
             - EXCEEDS_INTEREST_ONLY
             - PENDING_TRANSACTIONS
-            - ADDITIONAL_INFORMATION
+            - OTHER
+        codeOtherDescription:
+          type: string
+          description: >
+            Description of the carrier-defined warning. Required when code is OTHER;
+            must not be supplied for any other code.
+          minLength: 1
+          maxLength: 500
         type:
           type: string
           description: Severity of the message. Currently always WARNING.
@@ -1783,9 +1790,19 @@ components:
           type: string
           description: >
             Human-readable warning text suitable for display to the requester.
-            For ADDITIONAL_INFORMATION this carries the carrier's custom text.
           minLength: 1
           maxLength: 500
+      allOf:
+        - if:
+            properties:
+              code:
+                const: OTHER
+            required: [code]
+          then:
+            required: [codeOtherDescription]
+          else:
+            not:
+              required: [codeOtherDescription]
 
     Error:
       type: object
