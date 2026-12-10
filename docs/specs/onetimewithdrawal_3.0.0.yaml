@@ -279,7 +279,7 @@ paths:
                     transactionSubType: 'SPECIFIED_WITHDRAWAL'
                     message: 'Withdrawal request accepted for processing.'
                     warnings:
-                      - code: 'warning.MvaActive'
+                      - code: 'MVA_ACTIVE'
                         type: 'WARNING'
                         message: 'This transaction will be subject to a positive or a negative Market Value Adjustment (MVA).'
         '400': { $ref: '#/components/responses/BadRequestError' }
@@ -436,7 +436,7 @@ paths:
                     effectiveDate: '2026-12-01'
                     message: 'Full surrender request accepted for processing.'
                     warnings:
-                      - code: 'warning.commissionableEvent'
+                      - code: 'COMMISSIONABLE_EVENT'
                         type: 'WARNING'
                         message: 'May trigger a commission chargeback if contract/premium has not been in force long enough.'
         '400': { $ref: '#/components/responses/BadRequestError' }
@@ -1760,21 +1760,21 @@ components:
           type: string
           description: >
             Machine-readable warning identifier.
-            - warning.MvaActive: The transaction will be subject to a positive or negative Market Value Adjustment (MVA).
-            - warning.SwdActive: Systematic withdrawals requested for the 29th, 30th, or 31st of a month will be processed on the first of the next month.
-            - warning.IrsEvent: The withdrawal may trigger an IRS early withdrawal taxable event.
-            - warning.commissionableEvent: The withdrawal may trigger a commission chargeback if the contract/premium has not been in force long enough.
-            - warning.exceedsInterestOnly: The selected withdrawal amount exceeds the interest amount of the contract.
-            - warning.pendingTransactions: Other transaction requests are in the active queue.
-            - warning.additionalInformation: Carrier-defined warning not covered by the codes above; details are in message.
+            - MVA_ACTIVE: The transaction will be subject to a positive or negative Market Value Adjustment (MVA).
+            - SWD_ACTIVE: Systematic withdrawals requested for the 29th, 30th, or 31st of a month will be processed on the first of the next month.
+            - IRS_EVENT: The withdrawal may trigger an IRS early withdrawal taxable event.
+            - COMMISSIONABLE_EVENT: The withdrawal may trigger a commission chargeback if the contract/premium has not been in force long enough.
+            - EXCEEDS_INTEREST_ONLY: The selected withdrawal amount exceeds the interest amount of the contract.
+            - PENDING_TRANSACTIONS: Other transaction requests are in the active queue.
+            - ADDITIONAL_INFORMATION: Carrier-defined warning not covered by the codes above; details are in message.
           enum:
-            - warning.MvaActive
-            - warning.SwdActive
-            - warning.IrsEvent
-            - warning.commissionableEvent
-            - warning.exceedsInterestOnly
-            - warning.pendingTransactions
-            - warning.additionalInformation
+            - MVA_ACTIVE
+            - SWD_ACTIVE
+            - IRS_EVENT
+            - COMMISSIONABLE_EVENT
+            - EXCEEDS_INTEREST_ONLY
+            - PENDING_TRANSACTIONS
+            - ADDITIONAL_INFORMATION
         type:
           type: string
           description: Severity of the message. Currently always WARNING.
@@ -1783,7 +1783,7 @@ components:
           type: string
           description: >
             Human-readable warning text suitable for display to the requester.
-            For warning.additionalInformation this carries the carrier's custom text.
+            For ADDITIONAL_INFORMATION this carries the carrier's custom text.
           minLength: 1
           maxLength: 500
 
