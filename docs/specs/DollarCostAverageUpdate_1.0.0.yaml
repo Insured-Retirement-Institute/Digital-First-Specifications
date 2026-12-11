@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Dollar Cost Average Service
-  version: 0.1.0
+  version: 1.0.0
   description: API to update Dollar Cost Average (DCA) transactions.
 
 paths:
