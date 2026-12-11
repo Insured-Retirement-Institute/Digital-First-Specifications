@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Ceding Carrier Data API
   description: API for verifying that a sender is affiliated with a ceding policy at the ceding insurance carrier.
-  version: 0.1.0
+  version: 1.0.0
   license:
     name: MIT
     url: https://opensource.org/licenses/MIT
