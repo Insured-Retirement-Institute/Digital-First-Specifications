@@ -4,7 +4,7 @@ info:
   description: APIs for retrieving comprehensive policy data from ceding carriers
     including policy details, parties, contract values, allocations, riders, and
     benefits.
-  version: 0.1.0
+  version: 1.0.0
   license:
     name: MIT
     url: https://opensource.org/licenses/MIT
