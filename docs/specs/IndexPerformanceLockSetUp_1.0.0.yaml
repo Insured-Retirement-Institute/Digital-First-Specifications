@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Index Performance Lock Service
-  version: 0.1.0
+  version: 1.0.0
   description: |
     API to submit new Index Performance Lock (IPL) arrangements against an identified policy.
 paths:
