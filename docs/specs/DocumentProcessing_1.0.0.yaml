@@ -1,7 +1,7 @@
 openapi: "3.1.0"
 info:
   title: Document Processing API
-  version: "1.0.0"
+  version: 1.0.0
   description: >
     Standardized API for secure exchange of unstructured data (imaged documents, signatures, forms)
     during pre-sale, new business, and post-issue processing of annuity and life insurance transactions.
