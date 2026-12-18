@@ -1,0 +1,46 @@
+    PaginationTokenBasedMetadata:
+      description: "Offset-based pagination metadata describing the resource collection returned in this response."
+      type: "object"
+      required:
+        - "paginationToken"
+      properties:
+        paginationToken:
+          description: "Opaque token returned by the server identifying the position in the result set. Omit on the first request."
+          type: "string"
+        allOf:
+          - $ref: "#/components/schemas/SharedPaginationMetadata"
+    PaginationOffsetBasedMetadata:
+      description: "Offset-based pagination metadata describing the resource collection returned in this response."
+      type: "object"
+      required:
+        - "offset"
+      properties:
+        allOf:
+          - $ref: "#/components/schemas/SharedPaginationMetadata"
+        offset:
+          description: "Zero-based index of the first resource in this page."
+          type: "integer"
+          minimum: 0
+    SharedPaginationMetadata:
+      description: "Shared pagination metadata describing the resource collection returned in this response."
+      type: "object"
+      required:
+        - "limit"
+      properties:
+        limit:
+          description: "The page size used for this response. May be less than the limit requested by the caller."
+          type: "integer"
+          minimum: 1
+          maximum: 1000
+        orderBy:
+          description: "Field name used to order resources in the result set. Must not change on subsequent requests in the same paginated session."
+          type: "string"
+        sortOrder:
+          description: "Whether resources are ordered in ascending (asc) or descending (desc) order. Must not change on subsequent requests in the same paginated session."
+          type: "string"
+          enum:
+            - "asc"
+            - "desc"
+        totalCount:
+          description: "Total number of resources matching the query, before pagination."
+          type: "integer"

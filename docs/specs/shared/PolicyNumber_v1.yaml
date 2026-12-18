@@ -1,0 +1,12 @@
+# Modified by Cursor: shared parameter PolicyNumber
+components:
+  parameters:
+    PolicyNumber:
+      name: "policyNumber"
+      in: "path"
+      required: true
+      description: "Unique policy number."
+      schema:
+        type: "string"
+        minLength: 1
+        maxLength: 30

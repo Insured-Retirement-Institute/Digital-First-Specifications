@@ -716,12 +716,19 @@ function processPathItem(
 }
 
 async function generateDataDictionary(): Promise<void> {
-  const specsDir = path.join(__dirname, '..', 'docs', 'specs');
+  // Modified by Cursor: read bundled specs from docs/specs/generated/ (fallback: top-level)
+  const generatedDir = path.join(__dirname, '..', 'docs', 'specs', 'generated');
+  const specsRoot = path.join(__dirname, '..', 'docs', 'specs');
   const publicDir = path.join(__dirname, '..', 'docs');
 
   if (!fs.existsSync(publicDir)) {
     fs.mkdirSync(publicDir, { recursive: true });
   }
+
+  const specsDir = fs.existsSync(generatedDir) &&
+    fs.readdirSync(generatedDir).some(f => f.endsWith('.yaml') || f.endsWith('.yml'))
+    ? generatedDir
+    : specsRoot;
 
   const specFiles = fs.readdirSync(specsDir)
     .filter(f => f.endsWith('.yaml') || f.endsWith('.yml'))
