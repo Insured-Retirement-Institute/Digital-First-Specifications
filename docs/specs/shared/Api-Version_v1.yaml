@@ -1,0 +1,7 @@
+# Modified by Cursor: shared header Api-Version
+components:
+  headers:
+    Api-Version:
+      description: "Minor/patch version of the API that served this response"
+      schema:
+        type: "string"

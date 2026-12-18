@@ -1,0 +1,27 @@
+# Modified by Cursor: shared schema FormItem
+components:
+  schemas:
+    FormItem:
+      type: "object"
+      description: "Form information associated with the request.\n"
+      required:
+        - "documentControlNumber"
+      properties:
+        documentControlNumber:
+          type: "string"
+          description: "Unique identifier for the form instance."
+          minLength: 1
+          maxLength: 256
+          pattern: "^(?=.*\\S)[0-9A-Za-z*@# .,'_/~%$!();:+&\"®`\\-?]{1,256}$"
+        name:
+          type: "string"
+          description: "Form name."
+          minLength: 1
+          maxLength: 256
+          pattern: "^(?=.*\\S)[0-9A-Za-z*@# .,'_/~%$!();:+&\"®`\\-?]{1,256}$"
+        number:
+          type: "string"
+          description: "Provider form number (version)."
+          minLength: 1
+          maxLength: 256
+          pattern: "^(?=.*\\S)[0-9A-Za-z*@# .,'_/~%$!();:+&\"®`\\-?]{1,256}$"

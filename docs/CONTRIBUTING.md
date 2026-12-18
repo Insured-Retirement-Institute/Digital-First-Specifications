@@ -29,11 +29,44 @@ docs/
 ├── css/
 │   └── custom.css       # Custom styling
 ├── specs/
-│   ├── appstatusv1.yaml
-│   ├── appstatusv2.yaml
-│   └── ...              # All OpenAPI specification files
+│   ├── shared/          # Reusable OpenAPI component fragments ($ref targets)
+│   ├── src/             # Modular source specs (edit these)
+│   ├── generated/       # Bundled single-file specs (npm run bundle:specs)
+│   ├── SHARED-COMPONENT-DECISIONS.md
+│   └── SHARED-COMPONENT-VERSIONING.md
 └── favicon.png          # Site favicon
 ```
+
+<!-- Modified by Cursor: shared / src / generated workflow -->
+
+### Shared components and bundling
+
+1. Author reusable fragments in `docs/specs/shared/` as `{ComponentName}_vN.yaml`.
+2. Reference them from `docs/specs/src/<spec>.yaml` with a **direct** `$ref`:
+
+```yaml
+components:
+  parameters:
+    PolicyNumber:
+      $ref: '${SHARED_SPECS_BASE}/PolicyNumber_v1.yaml#/components/parameters/PolicyNumber'
+```
+
+3. Bundle into published files under `docs/specs/generated/`:
+
+```bash
+npm run bundle:specs
+```
+
+4. Validate and build the data dictionary:
+
+```bash
+npm run validate:specs
+npm run build:dictionary
+```
+
+`${SHARED_SPECS_BASE}` defaults to local `docs/specs/shared/` (via `../shared` from `src/`). Set the env var to a URL for working-group repos. Conflict decisions: [`specs/SHARED-COMPONENT-DECISIONS.md`](specs/SHARED-COMPONENT-DECISIONS.md). Full same-name / near-name inventory: [`specs/SHARED-COMPONENT-INVENTORY.md`](specs/SHARED-COMPONENT-INVENTORY.md). Versioning: [`specs/SHARED-COMPONENT-VERSIONING.md`](specs/SHARED-COMPONENT-VERSIONING.md).
+
+Swagger UI and the data dictionary load **`specs/generated/...`** paths (see `apiDefinitions` in `api-viewer.html`).
 
 ## How the Site Works
 
@@ -48,7 +81,7 @@ Each catalog card must include one link with `class="active-version"` (under Act
 Important details about `apiDefinitions`:
 
 - The **API key** (dropdown `value`, object key, and `?api=` query param) is an opaque catalog ID.
-- The actual OpenAPI file is only referenced under `versions.*.path` (e.g. `specs/appstatusv3.yaml`) in **[`api-viewer.html`](api-viewer.html)**.
+- The actual OpenAPI file is only referenced under `versions.*.path` (e.g. `specs/generated/appstatus_4.1.0.yaml`) in **[`api-viewer.html`](api-viewer.html)**.
 - List versions **oldest → newest**. When the API dropdown changes, the viewer rebuilds the version list and selects the **last** (newest) version by default.
 - Legacy bookmarks that still use `?api=foo.yaml` are accepted by stripping the `.yaml` suffix.
 
@@ -56,7 +89,7 @@ Important details about `apiDefinitions`:
 
 To add a new API specification:
 
-1. Add your OpenAPI YAML file to the `docs/specs/` directory.
+1. Add your OpenAPI YAML source under `docs/specs/src/` (and shared fragments under `docs/specs/shared/` if needed), then run `npm run bundle:specs` so `docs/specs/generated/` is updated.
 
 2. Add an entry to the `apiDefinitions` object in [`api-viewer.html`](api-viewer.html). Use a short ID without `.yaml` as the key; put the real filename only in `path`:
 
@@ -66,7 +99,7 @@ const apiDefinitions = {
   "your-api": {
     name: "Your API Name",
     versions: {
-      "v1": { path: "specs/your-api.yaml", displayName: "v1.0.0" }
+      "v1": { path: "specs/generated/your-api.yaml", displayName: "v1.0.0" }
     }
   }
 };
@@ -109,7 +142,7 @@ const apiDefinitions = {
 
 To add a new version of an existing API:
 
-1. Add the new version's YAML file to `docs/specs/` (e.g. `your-api-v2.yaml`).
+1. Add the new version's YAML source under `docs/specs/src/` (e.g. `your-api-v2.yaml`), then run `npm run bundle:specs`.
 
 2. Add the new version to the existing entry in the `apiDefinitions` object in [`api-viewer.html`](api-viewer.html), **after** older versions so newest is last:
 
@@ -152,7 +185,7 @@ CI runs these on Node.js 20; any recent Node version works locally. Install depe
 npm ci
 ```
 
-Validate every spec in `docs/specs/` against the OpenAPI 3.1 schema:
+Validate source specs (`docs/specs/src/`) and generated bundles (`docs/specs/generated/`) against the OpenAPI schema:
 
 ```bash
 npm run validate:specs

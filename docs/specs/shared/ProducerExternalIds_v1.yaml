@@ -1,0 +1,24 @@
+# Modified by Cursor: shared schema ProducerExternalIds
+components:
+  schemas:
+    ProducerExternalIds:
+      type: "object"
+      description: "External identifiers for the producer, matching the Policy Inquiry ProducerExternalIds object. npn and crdNumber are nationally assigned and usable across carriers, where producerNumber is not; agencyId and firmId identify the agency and the broker-dealer or parent firm."
+      properties:
+        npn:
+          type: "string"
+          maxLength: 10
+          pattern: "^[0-9]{1,10}$"
+          description: "National Producer Number."
+        crdNumber:
+          type: "string"
+          pattern: "^[0-9]{1,12}$"
+          description: "Central Registration Depository number."
+        agencyId:
+          type: "string"
+          pattern: "^[0-9]{1,18}$"
+          description: "Identifier for the agency associated with the producer."
+        firmId:
+          type: "string"
+          pattern: "^[0-9]{1,18}$"
+          description: "Identifier for the broker-dealer or parent firm affiliated with the producer."

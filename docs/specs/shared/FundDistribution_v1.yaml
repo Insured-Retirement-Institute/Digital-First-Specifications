@@ -1,0 +1,45 @@
+# Modified by Cursor: shared schema FundDistribution
+components:
+  schemas:
+    FundDistribution:
+      type: "object"
+      description: "Represents a fund-level allocation for a systematic program. When `allocationOption` is `SPECIFIED_FUNDS`, each fund distribution must specify either `requestedAmount` or `requestedPercentage` based on the selected `amountType`, but not both. For `PRORATA` allocations, fund distribution values are not required.\n"
+      properties:
+        fundId:
+          type: "string"
+          maxLength: 100
+          description: "Fund identifier"
+        fundName:
+          type: "string"
+          maxLength: 100
+          description: "Name of the fund"
+        totalFundValue:
+          type:
+            - "number"
+            - "null"
+          description: "Total value of the fund"
+          minimum: 0
+          maximum: 9999999999.99
+        requestedAmount:
+          type:
+            - "number"
+            - "null"
+          description: "Requested amount from the fund"
+          minimum: 0
+          maximum: 9999999999.99
+        requestedPercentage:
+          type: "number"
+          description: "Requested percentage from the fund"
+          minimum: 0
+          maximum: 100
+      oneOf:
+        - required:
+            - "requestedAmount"
+          not:
+            required:
+              - "requestedPercentage"
+        - required:
+            - "requestedPercentage"
+          not:
+            required:
+              - "requestedAmount"

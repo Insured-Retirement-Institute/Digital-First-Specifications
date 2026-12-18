@@ -1,0 +1,1040 @@
+# Modified by Cursor: source spec — bundle with npm run bundle:specs
+
+openapi: "3.1.0"
+info:
+  title: "Document Processing API"
+  version: "1.0.0"
+  description: "Standardized API for secure exchange of unstructured data (imaged documents, signatures, forms) during pre-sale, new business, and post-issue processing of annuity and life insurance transactions. This API follows an asynchronous model: 1. Sender submits attachments -> receives immediate 202 acknowledgment. 2. DTCC forwards to Data Provider -> Data Provider responds with success/failure. 3. DTCC sends final confirmation notification back to the original sender.\n"
+  license:
+    name: "MIT"
+    url: "https://opensource.org/licenses/MIT"
+tags:
+  - name: "Attachments"
+    description: "Submit attachment documents for async processing"
+  - name: "Notifications"
+    description: "Final confirmation notifications sent to the original sender"
+paths:
+  /v1/attachments:
+    post:
+      operationId: "submitAttachments"
+      tags:
+        - "Attachments"
+      summary: "Submit forms detail and one file per form"
+      description: "Asynchronous multipart request with a JSON payload part (attachmentRequestBody) and one or more binary file parts in 'attachmentRequestFiles[]'. Each 'forms[i]' must include an 'attachment.fileName' that matches exactly one uploaded file. Combined size of all files must be <= 30MB. Returns an immediate 202 acknowledgment. Final processing outcome is delivered via the /v1/attachments/notifications endpoint."
+      parameters:
+        - $ref: "#/components/parameters/correlationId"
+        - $ref: "#/components/parameters/dtcc-trans-ref-guid"
+        - $ref: "#/components/parameters/dtcc-sender"
+        - $ref: "#/components/parameters/dtcc-receiver"
+        - $ref: "#/components/parameters/dtcc-message-type"
+        - $ref: "#/components/parameters/dtcc-sub-message-type"
+        - $ref: "#/components/parameters/dtcc-url-params"
+        - $ref: "#/components/parameters/dtcc-api-version"
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: "object"
+              required:
+                - "attachmentRequestBody"
+                - "attachmentRequestFiles"
+              properties:
+                attachmentRequestBody:
+                  $ref: "#/components/schemas/attachmentRequestBody"
+                attachmentRequestFiles:
+                  type: "array"
+                  description: "The attachmentRequestFiles Resource is designed to add the multipart files."
+                  minItems: 1
+                  maxItems: 20
+                  items:
+                    type: "string"
+                    format: "binary"
+              encoding:
+                attachmentRequestBody:
+                  contentType: "application/json"
+      responses:
+        "202":
+          description: "Request accepted for processing."
+          headers:
+            CorrelationId:
+              $ref: "#/components/headers/CorrelationId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/acknowledgmentResponse"
+              example:
+                dtcc-trans-ref-guid: "ABCD-2025-00001"
+                messageStatus:
+                  statusCode: "202"
+                  description: "Accepted for processing"
+        "400":
+          $ref: "#/components/responses/BadRequestError"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/ForbiddenError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowedError"
+        "406":
+          $ref: "#/components/responses/NotAcceptableError"
+        "413":
+          $ref: "#/components/responses/PayloadTooLargeError"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaTypeError"
+        "429":
+          $ref: "#/components/responses/TooManyRequestsError"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "502":
+          $ref: "#/components/responses/BadGatewayError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
+        "504":
+          $ref: "#/components/responses/GatewayTimeoutError"
+  /v1/attachments/notifications:
+    post:
+      operationId: "sendAttachmentNotification"
+      tags:
+        - "Notifications"
+      summary: "Final confirmation notification to the original sender"
+      description: "Delivers the final processing outcome (success or failure) from the Data Provider back to the original sender. This endpoint is called by DTCC after receiving the Data Provider's response. The originalCorrelationId in the response body allows the sender to correlate this notification to their original submission."
+      parameters:
+        - $ref: "#/components/parameters/correlationId"
+        - $ref: "#/components/parameters/dtcc-trans-ref-guid"
+        - $ref: "#/components/parameters/dtcc-sender"
+        - $ref: "#/components/parameters/dtcc-receiver"
+        - $ref: "#/components/parameters/dtcc-message-type"
+        - $ref: "#/components/parameters/dtcc-sub-message-type"
+        - $ref: "#/components/parameters/dtcc-url-params"
+        - $ref: "#/components/parameters/dtcc-api-version"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/notificationRequest"
+            examples:
+              successNotification:
+                summary: "Successful processing notification"
+                value:
+                  originalCorrelationId: "ABCD-2025-00001"
+                  messageStatus:
+                    statusCode: "200"
+                    description: "Attachment processed successfully by Data Provider"
+              failureNotification:
+                summary: "Failed processing notification"
+                value:
+                  originalCorrelationId: "ABCD-2025-00001"
+                  messageStatus:
+                    statusCode: "400"
+                    description: "Data Provider rejected the attachment"
+                  error:
+                    httpStatus: 400
+                    code: "provider.client.validation"
+                    timestamp: "2025-05-08T14:30:00Z"
+                    message: "Incorrect owner information"
+                    validationErrors:
+                      - code: "OWNER_MISMATCH"
+                        message: "Owner name does not match policy records"
+      responses:
+        "200":
+          description: "Notification acknowledged by sender."
+          headers:
+            CorrelationId:
+              $ref: "#/components/headers/CorrelationId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/acknowledgmentResponse"
+              example:
+                messageStatus:
+                  statusCode: "200"
+        "400":
+          $ref: "#/components/responses/BadRequestError"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/ForbiddenError"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowedError"
+        "429":
+          $ref: "#/components/responses/TooManyRequestsError"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "502":
+          $ref: "#/components/responses/BadGatewayError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
+        "504":
+          $ref: "#/components/responses/GatewayTimeoutError"
+components:
+  parameters:
+    correlationId:
+      name: "correlationId"
+      description: "Optional client-supplied identifier to trace the request."
+      in: "header"
+      required: false
+      schema:
+        type: "string"
+        minLength: 1
+        maxLength: 65
+        pattern: "^[0-9A-Za-z*@#.,'_/~\\-`?]{1,65}$"
+    dtcc-trans-ref-guid:
+      name: "dtcc-trans-ref-guid"
+      description: "DTCC transaction reference GUID. Unique identifier for tracing the request through the Hub."
+      in: "header"
+      required: true
+      schema:
+        type: "string"
+        minLength: 1
+        maxLength: 65
+    dtcc-sender:
+      name: "dtcc-sender"
+      description: "DTCC sender identifier to identify the sender/distributor of this particular transaction."
+      in: "header"
+      required: true
+      schema:
+        type: "string"
+        minLength: 8
+        maxLength: 8
+        pattern: "(^[0-9]{8}$)(?<!^0+$)"
+    dtcc-receiver:
+      name: "dtcc-receiver"
+      description: "DTCC receiver identifier to identify the receiver of this particular transaction."
+      in: "header"
+      required: true
+      schema:
+        type: "string"
+        minLength: 8
+        maxLength: 8
+        pattern: "(^[0-9]{8}$)(?<!^0+$)"
+    dtcc-message-type:
+      name: "dtcc-message-type"
+      description: "DTCC message type identifier."
+      in: "header"
+      required: true
+      schema:
+        type: "string"
+        const: "IAT"
+    dtcc-sub-message-type:
+      name: "dtcc-sub-message-type"
+      description: "DTCC sub-message type identifier."
+      in: "header"
+      required: true
+      schema:
+        type: "string"
+        const: "IAT"
+    dtcc-url-params:
+      name: "dtcc-url-params"
+      description: "Partial URL path (including dynamic parameters) to be appended to the base URL when the Hub forwards the request to the Data Provider or Data Requestor.\n"
+      in: "header"
+      required: false
+      schema:
+        type: "string"
+    dtcc-api-version:
+      name: "dtcc-api-version"
+      description: "The version of the Digital First of Annuities (DFA) standard schema being sent."
+      in: "header"
+      required: true
+      schema:
+        type: "string"
+  headers:
+    CorrelationId:
+      description: "Correlates this response to requests and downstream logs."
+      schema:
+        type: "string"
+        minLength: 1
+        maxLength: 65
+        pattern: "^[0-9A-Za-z*@#.,'_/~\\-`?]{1,65}$"
+  schemas:
+    Error:
+      type: "object"
+      required:
+        - "code"
+        - "message"
+      properties:
+        httpStatus:
+          type: "integer"
+          description: "HTTP status code associated with this error"
+          minimum: 400
+          maximum: 599
+        code:
+          type: "string"
+          description: "A structured error code that uniquely identifies the type of error. This can follow a hierarchical format: - `<domain>`: The logical domain (e.g., \"gateway\") - `<category>`: The error category (e.g., \"client\" or \"server\") - `<subcategory>`: A specific error identifier (e.g., \"badrequest\", \"timeout\")\n"
+        timestamp:
+          type: "string"
+          format: "date-time"
+          description: "Time when the error occurred"
+        message:
+          type: "string"
+          description: "Message with specific error details."
+        validationErrors:
+          type: "array"
+          description: "Logical rule violations or decision failures related to business logic or rules"
+          items:
+            type: "object"
+            properties:
+              code:
+                type: "string"
+                description: "Code to classify the error & Identifies the type of business rule or decision failure."
+              message:
+                type: "string"
+                description: "Why the error occurred / Specific business rule violation"
+            required:
+              - "code"
+              - "message"
+    attachmentRequestBody:
+      type: "object"
+      description: "The attachmentRequestBody Resource is designed to add the multipart request data."
+      additionalProperties: false
+      required:
+        - "transSubType"
+        - "transactionType"
+        - "forms"
+      properties:
+        transSubType:
+          type: "string"
+          description: "Transaction sub-type identifier. Provision to support multiple transaction types in the future."
+          enum:
+            - "1022500300"
+        transactionType:
+          $ref: "#/components/schemas/transactionType"
+        owner:
+          $ref: "#/components/schemas/owner"
+        annuitant:
+          $ref: "#/components/schemas/annuitant"
+        policyNumber:
+          type: "string"
+          description: "The unique number assigned to the policy, or submission, being referenced."
+          minLength: 1
+          maxLength: 30
+          pattern: "^(?=.*\\S)[0-9A-Za-z*@#\\s\\.,'_/~%$!();:&\"+®`\\-?=]{1,30}$"
+        cedingPolicyNumber:
+          type: "string"
+          description: "Required when originating transaction type indicates Replacement Processing Submission."
+          minLength: 1
+          maxLength: 30
+          pattern: "^(?=.*\\S)[0-9A-Za-z*@#\\s\\.,'_/~%$!();:&\"+®`\\-?=]{1,30}$"
+        cusip:
+          type: "string"
+          description: "CUSIP number; required for New Business."
+          minLength: 9
+          maxLength: 9
+          pattern: "^[A-Za-z0-9]{9}$"
+        messageGroupId:
+          type: "string"
+          description: "Identifier used to relate multiple attachment messages belonging to the same logical group."
+          minLength: 1
+          maxLength: 65
+          pattern: "^[0-9A-Za-z*@#.,'_/~\\-`?]{1,65}$"
+        messageGroupState:
+          type: "string"
+          description: "The state of this message within the group (Initial, Ongoing, or Final)."
+          enum:
+            - "Initial"
+            - "Ongoing"
+            - "Final"
+        associatedFirmId:
+          type: "string"
+          description: "Identifies the associated Firm ID of this particular transaction."
+          minLength: 1
+          maxLength: 65
+        forms:
+          type: "array"
+          description: "Form instances attached to the message. No more than one attachment object per form instance."
+          minItems: 1
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/formsItem"
+      allOf:
+        - if:
+            properties:
+              transactionType:
+                const: "127"
+          then:
+            required:
+              - "policyNumber"
+              - "cedingPolicyNumber"
+              - "owner"
+        - if:
+            properties:
+              transactionType:
+                const: "103"
+          then:
+            required:
+              - "cusip"
+        - if:
+            required:
+              - "messageGroupId"
+          then:
+            required:
+              - "messageGroupState"
+      examples:
+        - transactionType: "127"
+          owner:
+            legalEntityTypeCode: "Person"
+            firstName: "OwnerFirstName"
+            lastName: "OwnerLastName"
+          annuitant:
+            firstName: "AnnuitantFirstName"
+            lastName: "AnnuitantLastName"
+          policyNumber: "POL-12345"
+          cedingPolicyNumber: "CPN-12345"
+          messageGroupId: "GRP-2025-00001"
+          messageGroupState: "Initial"
+          forms:
+            - documentControlNumber: "10001"
+              name: "Original Application"
+              number: "APP-2025-01"
+              attachment:
+                type: "10"
+                attachmentType: "application/pdf"
+                fileName: "OriginalApplication.pdf"
+                hashValue: "3a7bd3e2360a3d80b1a3c1f6c7d9f6a1c5f0e4a0d2f7c9b8e1f2d3c4b5a69788"
+                hashType: "SHA-256"
+            - documentControlNumber: "10002"
+              name: "Electronic Signature Summary"
+              number: "SIG-2025-01"
+              attachment:
+                type: "506"
+                attachmentType: "image/tiff"
+                fileName: "SignatureSummary.tiff"
+                hashValue: "af1b2c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef"
+                hashType: "SHA-256"
+    transactionType:
+      type: "string"
+      description: "Originating Transaction Type."
+      enum:
+        - "181"
+        - "410"
+        - "413"
+        - "107"
+        - "183"
+        - "1213"
+        - "102"
+        - "1235"
+        - "129"
+        - "103"
+        - "186"
+        - "182"
+        - "161"
+        - "127"
+        - "508"
+        - "185"
+    owner:
+      type: "object"
+      description: "Owner role."
+      additionalProperties: false
+      required:
+        - "legalEntityTypeCode"
+      properties:
+        legalEntityTypeCode:
+          type: "string"
+          description: "Code identifying whether the owner is a person or non-person (e.g., Custodian or Trust)."
+          enum:
+            - "Person"
+            - "Non Person"
+        firstName:
+          type: "string"
+          description: "First name when owner is a person."
+          minLength: 1
+          maxLength: 105
+          pattern: "^(?=.*\\S)[a-zA-Z0-9=()*@#\\s\\.,'_/~%$!();:&\"+®`\\-\\?]{1,105}$"
+        lastName:
+          type: "string"
+          description: "Last name when owner is a person."
+          minLength: 1
+          maxLength: 105
+          pattern: "^(?=.*\\S)[a-zA-Z0-9=()*@#\\s\\.,'_/~%$!();:&\"+®`\\-\\?]{1,105}$"
+        organizationName:
+          type: "string"
+          description: "Full name when owner is a non-person (e.g., Custodian or Trust)."
+          minLength: 1
+          maxLength: 180
+          pattern: "^(?=.*\\S)[a-zA-Z0-9=()*@#\\s\\.,'_/~%$!();:&\"+®`\\-\\?]{1,180}$"
+      allOf:
+        - if:
+            properties:
+              legalEntityTypeCode:
+                enum:
+                  - "Non Person"
+            required:
+              - "legalEntityTypeCode"
+          then:
+            required:
+              - "organizationName"
+          else:
+            not:
+              required:
+                - "organizationName"
+        - if:
+            properties:
+              legalEntityTypeCode:
+                enum:
+                  - "Person"
+            required:
+              - "legalEntityTypeCode"
+          then:
+            required:
+              - "firstName"
+              - "lastName"
+          else:
+            not:
+              required:
+                - "firstName"
+                - "lastName"
+    annuitant:
+      type: "object"
+      description: "Annuitant details (individual entitled to collect payments)."
+      additionalProperties: false
+      properties:
+        firstName:
+          type: "string"
+          minLength: 1
+          maxLength: 105
+          pattern: "^(?=.*\\S)[a-zA-Z0-9=()*@#\\s\\.,'_/~%$!();:&\"+®`\\-\\?]{1,105}$"
+        lastName:
+          type: "string"
+          minLength: 1
+          maxLength: 105
+          pattern: "^(?=.*\\S)[a-zA-Z0-9=()*@#\\s\\.,'_/~%$!();:&\"+®`\\-\\?]{1,105}$"
+    formsItem:
+      type: "object"
+      additionalProperties: false
+      required:
+        - "documentControlNumber"
+        - "attachment"
+      properties:
+        documentControlNumber:
+          type: "string"
+          description: "Unique identifier for the form instance."
+          minLength: 1
+          maxLength: 256
+          pattern: "^(?=.*\\S)[0-9A-Za-z*@# .,'_/~%$!();:+&\"®`\\-?]{1,256}$"
+        name:
+          type: "string"
+          description: "Form name."
+          minLength: 1
+          maxLength: 256
+          pattern: "^(?=.*\\S)[0-9A-Za-z*@# .,'_/~%$!();:+&\"®`\\-?]{1,256}$"
+        number:
+          type: "string"
+          description: "Provider form number (version)."
+          minLength: 1
+          maxLength: 256
+          pattern: "^(?=.*\\S)[0-9A-Za-z*@# .,'_/~%$!();:+&\"®`\\-?]{1,256}$"
+        signatureInfo:
+          type: "array"
+          description: "Signature data represented in this transaction."
+          minItems: 0
+          maxItems: 75
+          items:
+            $ref: "#/components/schemas/signatureInfo"
+        attachment:
+          $ref: "#/components/schemas/attachment"
+    signatureInfo:
+      type: "object"
+      description: "Provides all the information of signature data represented in this transaction."
+      required:
+        - "signaturePartyId"
+        - "signatureRole"
+        - "signatureDate"
+        - "signatureTime"
+      properties:
+        signaturePartyId:
+          type: "string"
+          description: "Used to point to party this signature is related to. Value should be the last 4 digits of the party's social/tax ID."
+        signatureRole:
+          type: "string"
+          description: "Role of person or entity which provided signature."
+          enum:
+            - "0"
+            - "1"
+            - "2"
+            - "3"
+            - "4"
+            - "5"
+            - "6"
+            - "7"
+            - "8"
+            - "9"
+            - "10"
+            - "11"
+            - "12"
+            - "13"
+            - "14"
+            - "15"
+            - "16"
+            - "17"
+            - "18"
+            - "19"
+            - "20"
+            - "21"
+            - "22"
+            - "23"
+            - "24"
+            - "25"
+            - "26"
+            - "27"
+            - "28"
+            - "29"
+            - "30"
+            - "31"
+            - "32"
+            - "33"
+            - "34"
+            - "35"
+            - "36"
+            - "37"
+            - "38"
+            - "39"
+            - "40"
+            - "41"
+            - "42"
+            - "43"
+            - "44"
+            - "45"
+            - "50"
+            - "51"
+            - "52"
+            - "53"
+            - "56"
+            - "57"
+            - "58"
+            - "59"
+            - "60"
+            - "62"
+            - "63"
+            - "64"
+            - "65"
+            - "66"
+            - "67"
+            - "68"
+            - "69"
+            - "70"
+            - "71"
+            - "72"
+            - "73"
+            - "74"
+            - "75"
+            - "76"
+            - "77"
+            - "78"
+            - "2147483647"
+        signatureDate:
+          type: "string"
+          format: "date"
+          description: "Documents the date on which the signature party performed the signature (YYYY-MM-DD)."
+        signatureTime:
+          type: "string"
+          description: "Documents the time on which the signature party performed the signature."
+    attachment:
+      type: "object"
+      additionalProperties: false
+      required:
+        - "type"
+        - "attachmentType"
+        - "fileName"
+      properties:
+        type:
+          type: "string"
+          description: "Attachment type code."
+          enum:
+            - "1"
+            - "2"
+            - "5"
+            - "6"
+            - "7"
+            - "8"
+            - "9"
+            - "10"
+            - "11"
+            - "12"
+            - "13"
+            - "57"
+            - "58"
+            - "59"
+            - "60"
+            - "61"
+            - "62"
+            - "70"
+            - "71"
+            - "72"
+            - "73"
+            - "79"
+            - "81"
+            - "82"
+            - "97"
+            - "100"
+            - "107"
+            - "108"
+            - "109"
+            - "110"
+            - "111"
+            - "112"
+            - "113"
+            - "114"
+            - "115"
+            - "116"
+            - "117"
+            - "120"
+            - "121"
+            - "122"
+            - "123"
+            - "124"
+            - "125"
+            - "126"
+            - "127"
+            - "128"
+            - "146"
+            - "147"
+            - "148"
+            - "149"
+            - "150"
+            - "151"
+            - "152"
+            - "153"
+            - "154"
+            - "155"
+            - "156"
+            - "157"
+            - "158"
+            - "159"
+            - "160"
+            - "183"
+            - "184"
+            - "185"
+            - "186"
+            - "187"
+            - "188"
+            - "189"
+            - "190"
+            - "191"
+            - "192"
+            - "193"
+            - "194"
+            - "195"
+            - "196"
+            - "197"
+            - "198"
+            - "199"
+            - "200"
+            - "201"
+            - "202"
+            - "203"
+            - "204"
+            - "205"
+            - "206"
+            - "207"
+            - "208"
+            - "209"
+            - "210"
+            - "211"
+            - "213"
+            - "214"
+            - "215"
+            - "216"
+            - "217"
+            - "218"
+            - "219"
+            - "220"
+            - "221"
+            - "222"
+            - "223"
+            - "224"
+            - "225"
+            - "250"
+            - "257"
+            - "258"
+            - "259"
+            - "268"
+            - "269"
+            - "270"
+            - "271"
+            - "272"
+            - "377"
+            - "398"
+            - "447"
+            - "448"
+            - "449"
+            - "450"
+            - "451"
+            - "452"
+            - "453"
+            - "454"
+            - "455"
+            - "456"
+            - "457"
+            - "458"
+            - "459"
+            - "460"
+            - "461"
+            - "462"
+            - "487"
+            - "506"
+            - "509"
+            - "512"
+            - "513"
+            - "514"
+            - "520"
+            - "521"
+            - "525"
+            - "526"
+            - "527"
+            - "545"
+            - "546"
+            - "547"
+            - "548"
+            - "550"
+            - "551"
+            - "552"
+            - "553"
+            - "554"
+            - "2550010"
+            - "2550015"
+            - "2550020"
+            - "2550030"
+            - "2550035"
+            - "2550040"
+            - "2550041"
+            - "2550042"
+            - "2550050"
+            - "2550060"
+            - "2550070"
+            - "2550080"
+            - "2550090"
+            - "2550100"
+            - "2550110"
+            - "2550120"
+            - "2550130"
+            - "2550140"
+            - "2550150"
+            - "2550160"
+            - "2550170"
+            - "2550180"
+            - "2550190"
+            - "2550200"
+            - "2550210"
+            - "2550216"
+            - "2550220"
+            - "2550230"
+            - "2550232"
+            - "2550240"
+            - "2550250"
+            - "2550260"
+            - "2550270"
+            - "2550280"
+            - "2550290"
+            - "2550300"
+            - "2550310"
+            - "2550320"
+            - "2550330"
+            - "2550340"
+            - "2550350"
+            - "2550360"
+            - "2550370"
+            - "2550380"
+            - "2550390"
+            - "2550400"
+            - "2550410"
+            - "2550420"
+            - "2550430"
+            - "2550440"
+            - "2550450"
+        attachmentType:
+          type: "string"
+          description: "MIME type for the attachment."
+          enum:
+            - "image/tiff"
+            - "application/pdf"
+        hashValue:
+          type: "string"
+          description: "Hash value of the attachment (algorithm specified by hashType)."
+          minLength: 1
+          maxLength: 256
+          pattern: "^(?=.*\\S)[0-9A-Za-z*@# .,'_/~%$!();:+&\"®`\\-?]{1,256}$"
+        hashType:
+          type: "string"
+          description: "Type of hash algorithm (e.g., SHA-256)."
+        fileName:
+          type: "string"
+          description: "The name of the file included in the attachment."
+          minLength: 1
+          maxLength: 1000
+          pattern: "^(?=.*\\S)[0-9A-Za-z*@# .,'_/~%$!();:&\"+®`\\-?]{1,1000}$"
+      allOf:
+        - if:
+            required:
+              - "hashValue"
+          then:
+            required:
+              - "hashType"
+    acknowledgmentResponse:
+      type: "object"
+      description: "Immediate acknowledgment response for async requests and notification receipts."
+      required:
+        - "dtcc-trans-ref-guid"
+        - "messageStatus"
+      properties:
+        dtcc-trans-ref-guid:
+          type: "string"
+          description: "Echoed back from the request header. Same value the sender sent in the dtcc-trans-ref-guid request header. Serves as the durable identifier to correlate this request with the subsequent notification.\n"
+          minLength: 1
+          maxLength: 65
+        messageStatus:
+          $ref: "#/components/schemas/messageStatus"
+    notificationRequest:
+      type: "object"
+      description: "Final confirmation notification payload sent to the original sender after Data Provider processing completes. Sender should always check messageStatus.statusCode first. If non-200, the error object may contain failure details.\n"
+      required:
+        - "originalCorrelationId"
+        - "messageStatus"
+      properties:
+        originalCorrelationId:
+          type: "string"
+          description: "The correlationId from the sender's original submission, allowing them to tie this notification back to their initial request."
+          minLength: 1
+          maxLength: 65
+          pattern: "^[0-9A-Za-z*@#.,'_/~\\-`?]{1,65}$"
+        messageStatus:
+          $ref: "#/components/schemas/messageStatus"
+        error:
+          $ref: "#/components/schemas/Error"
+    messageStatus:
+      type: "object"
+      description: "This object is used in a response message to provide the complete status from the result of processing the matching request."
+      required:
+        - "statusCode"
+      properties:
+        statusCode:
+          type: "string"
+          description: "A code for response messages indicating the status or result following receipt of the request message."
+          enum:
+            - "200"
+            - "202"
+            - "400"
+        description:
+          type: "string"
+          description: "This description provides additional information to support the status code."
+          minLength: 1
+          maxLength: 2000
+  responses:
+    BadRequestError:
+      description: "Bad Request"
+      headers:
+        CorrelationId:
+          $ref: "#/components/headers/CorrelationId"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    UnauthorizedError:
+      description: "Unauthorized"
+      headers:
+        CorrelationId:
+          $ref: "#/components/headers/CorrelationId"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    ForbiddenError:
+      description: "Forbidden"
+      headers:
+        CorrelationId:
+          $ref: "#/components/headers/CorrelationId"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    NotFoundError:
+      description: "Not Found"
+      headers:
+        CorrelationId:
+          $ref: "#/components/headers/CorrelationId"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    MethodNotAllowedError:
+      description: "Method Not Allowed"
+      headers:
+        CorrelationId:
+          $ref: "#/components/headers/CorrelationId"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    NotAcceptableError:
+      description: "Not Acceptable"
+      headers:
+        CorrelationId:
+          $ref: "#/components/headers/CorrelationId"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    PayloadTooLargeError:
+      description: "Payload Too Large"
+      headers:
+        CorrelationId:
+          $ref: "#/components/headers/CorrelationId"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    UnsupportedMediaTypeError:
+      description: "Unsupported Media Type"
+      headers:
+        CorrelationId:
+          $ref: "#/components/headers/CorrelationId"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    TooManyRequestsError:
+      description: "Too Many Requests"
+      headers:
+        CorrelationId:
+          $ref: "#/components/headers/CorrelationId"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    InternalServerError:
+      description: "Internal Server Error"
+      headers:
+        CorrelationId:
+          $ref: "#/components/headers/CorrelationId"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    ServiceUnavailableError:
+      description: "Service Unavailable"
+      headers:
+        CorrelationId:
+          $ref: "#/components/headers/CorrelationId"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    BadGatewayError:
+      description: "Bad Gateway"
+      headers:
+        CorrelationId:
+          $ref: "#/components/headers/CorrelationId"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    GatewayTimeoutError:
+      description: "Gateway Timeout"
+      headers:
+        CorrelationId:
+          $ref: "#/components/headers/CorrelationId"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
