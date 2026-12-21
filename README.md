@@ -23,7 +23,78 @@ Field naming
 - **Casing**: Field names must use camelCase. String enum values must use UPPER_SNAKE_CASE.
 
 Type Definitions
-- **Enumerations**: Enum definitions should be closed. Avoid keeping enums open using catch-all enum values. If an open enum value is required, you MUST use 'OTHER' and add a description field using the following convention: '<enum name>OtherDescription'. (EXAMPLE: fundingSourceOtherDescription:)
+- **Enumerations**: Enum definitions should be closed. Avoid keeping enums open using catch-all enum values. If an open enum value is required, you MUST use 'OTHER' and add a description field using the following convention: '<enum name>OtherDescription'. (EXAMPLE: fundingSourceOtherDescription:) Adding, removing, or renaming an enum value requires a new major version (see [Choosing the version level](#choosing-the-version-level)).
+- **Object schemas**: Every object a payload can contain **must** be closed using `unevaluatedProperties: false`, so that it lists exactly the properties it allows. Closed schemas are what let senders be checked strictly (see [Compatibility rules](#compatibility-rules)).
+  - Put the keyword on the schema that describes the whole object. A schema that exists only to be composed into others through `allOf` is left open, and each schema that composes it is closed. A closed building block would reject the properties declared beside it.
+  - Use `unevaluatedProperties` rather than `additionalProperties`. On the composing schema it takes account of the properties its `allOf` branches and `$ref`s declare, which `additionalProperties` does not.
+  - The exceptions are `extensions` properties (see [Extending the specification](#extending-the-specification)) and objects the specification explicitly defines as open-ended, such as a map with arbitrary keys.
+- **Alternative shapes**: Where a schema uses `oneOf` to offer alternative object shapes, each alternative **must** include a required discriminator property whose value is a `const` unique to that alternative. Alternatives **must not** rely on property closure to tell them apart. Receivers ignore properties they do not recognize, so without a discriminator a valid payload can match more than one alternative and be rejected. The OpenAPI `discriminator` keyword may be added as a hint for tooling; the `const` values do the validating.
+  <details>
+    <summary>Example</summary>
+
+    The two shapes below differ only in which optional properties they allow, so closure is the only thing that tells them apart.
+
+    ```yaml
+    Contact:
+      oneOf:
+        - $ref: '#/components/schemas/Phone'
+        - $ref: '#/components/schemas/Email'
+    Phone:
+      type: object
+      required: [value]
+      properties:
+        value: { type: string }
+        extension: { type: string }
+      unevaluatedProperties: false
+    Email:
+      type: object
+      required: [value]
+      properties:
+        value: { type: string }
+        isVerified: { type: boolean }
+      unevaluatedProperties: false
+    ```
+
+    A sender checks this payload against the schemas as published, and it matches only `Phone`. A receiver ignores properties it does not recognize, so `Email` ignores `extension`, the payload matches both alternatives, and `oneOf` rejects it.
+
+    ```json
+    { "value": "555-0100", "extension": "12" }
+    ```
+
+    With a required `contactType` whose `const` value no other alternative can have, exactly one alternative matches for both sender and receiver.
+
+    ```yaml
+    Contact:
+      oneOf:
+        - $ref: '#/components/schemas/Phone'
+        - $ref: '#/components/schemas/Email'
+      discriminator:
+        propertyName: contactType
+        mapping:
+          PHONE: '#/components/schemas/Phone'
+          EMAIL: '#/components/schemas/Email'
+    Phone:
+      type: object
+      required: [contactType, value]
+      properties:
+        contactType: { const: PHONE }
+        value: { type: string }
+        extension: { type: string }
+      unevaluatedProperties: false
+    Email:
+      type: object
+      required: [contactType, value]
+      properties:
+        contactType: { const: EMAIL }
+        value: { type: string }
+        isVerified: { type: boolean }
+      unevaluatedProperties: false
+    ```
+
+    ```json
+    { "contactType": "PHONE", "value": "555-0100", "extension": "12" }
+    ```
+  </details>
 
 Custom headers
 - **_correlationId_**: Optional custom header to be returned to the caller in response payload
@@ -223,7 +294,7 @@ A request whose items succeed or fail independently is **not** an error: respond
 #### Handling rules
 
 - Clients decide how to react from the HTTP status (or, for an embedded error, from `isRetryable`), and use `code` for specific handling.
-- Clients **must** ignore properties they do not recognize.
+- Clients **must** ignore properties they do not recognize, as every receiver does (see [Compatibility rules](#compatibility-rules)).
 - Each specification **must** document the error codes it returns. A published code keeps its meaning, so clients may switch on it; they must still handle codes they do not know by HTTP status.
 - `message`, `userMessage`, and `validationErrors` **must not** contain stack traces, credentials, or the values of sensitive fields such as tax IDs or dates of birth; identify the field by `path` instead.
 
@@ -385,6 +456,7 @@ components:
             whole.
           items:
             $ref: '#/components/schemas/ValidationError'
+      unevaluatedProperties: false
 
     ValidationError:
       type: object
@@ -420,6 +492,7 @@ components:
             field.
           examples:
             - /transferAmount
+      unevaluatedProperties: false
 ```
 
 
@@ -466,23 +539,79 @@ Complete normative detail — required endpoints, naming guidance, response code
 
 ## Versioning
 
-All Digital-First specifications follow [Semantic Versioning (SemVer)](https://semver.org/) to convey the meaning of changes in a release. Given a version number MAJOR.MINOR.PATCH, increment the:
+All Digital-First specifications follow [Semantic Versioning (SemVer)](https://semver.org/) to convey the meaning of changes in a release. A version number is MAJOR.MINOR.PATCH, and each level is a promise about whether implementations keep working together:
 
-- **MAJOR** version when you make incompatible changes (for example, breaking changes, addition of a required field, or deprecation of an existing field)
-- **MINOR** version when you add functionality in a backward compatible manner (for example, addition of optional fields or possible values)
-- **PATCH** version when you make backward compatible bug fixes
+- **MAJOR**: implementations on different major versions may not work together. Trading partners coordinate the upgrade.
+- **MINOR**: implementations on any minor versions of the same major version keep working together for everything they already supported. Using a new optional capability requires both partners to support it. Firms adopt minor versions on their own schedule.
+- **PATCH**: a wording or documentation correction. No requirement on implementations changes.
 - Additional labels for pre-release and build metadata are available as extensions to the MAJOR.MINOR.PATCH format (for example, `-rc.1`, `-beta`)
 
 Individual firms decide the versions they will support. Firms can support multiple versions if they choose.
 
+### Choosing the version level
+
+Carriers and distributors both send and receive, and each upgrades on its own schedule. A change is therefore compatible only if it works in both directions: an older sender with a newer receiver, and a newer sender with an older receiver. Few kinds of change pass that test. Only the first four rows below avoid a new major version.
+
+| Change | Level | Reason |
+|--------|-------|--------|
+| Wording or documentation fix that changes no requirement on implementations | Patch | Nothing to implement. |
+| New optional property, request header, or query parameter that is safe to ignore | Minor | Older receivers ignore it; newer receivers handle its absence. |
+| New endpoint or operation that is independent of existing ones | Minor | Existing exchanges are unchanged; partners adopt it when both support it. |
+| New response header, documented error code, or `4xx`/`5xx` response; marking a property, parameter, or operation deprecated | Minor | Older implementations ignore it or handle it by HTTP status. |
+| New optional property that changes the meaning of existing properties | Major | Older receivers would silently misread the message. |
+| Clarification that makes a previously conforming implementation non-conforming | Major | Someone has to change their system, even if only description text changed. |
+| Any change to an enum's values | Major | Older receivers reject a value they do not know; removing or renaming a value breaks the other direction. |
+| Tightening or loosening a constraint (length, format, range) | Major | A looser rule lets newer senders send values older systems cannot store. |
+| New required property, required ↔ optional, rename, removal, type or format change | Major | Breaks one direction or the other. |
+
+- A patch revision **must not** change any requirement on implementations.
+- A minor revision **must not** make non-conforming any implementation that conformed to an earlier revision of the same major version. A minor revision **may** add optional properties, optional request headers and query parameters, response headers, documented error codes, `4xx`/`5xx` responses, deprecation markings, and independent endpoints or operations, and nothing else.
+- A property, header, or query parameter added in a minor revision **must not** change the meaning of anything defined in an earlier revision. A property that adds a currency or unit to an existing amount looks harmless, but an older receiver would ignore it and process the amount incorrectly. A query parameter that filters results is not safe to ignore either: an older server would return unfiltered data.
+- Any change not permitted in a patch or minor revision **must** be published as a new major version. Changes that are easy to mistake for minor: a new `oneOf` alternative, a new `2xx` or `3xx` response on an existing operation, a new allowed value for an existing parameter, a changed default value, and pagination a caller cannot opt out of.
+
+Enum changes are major even on an optional property. An older receiver cannot treat a value it does not recognize as if the property were absent, because the sender did send something. Suppose a payment mode allows `MONTHLY` and `ANNUAL`, and `QUARTERLY` is added. An older receiver that fell back to its default for a missing payment mode would process the contract incorrectly, with no error. Rejecting the message is the safer failure.
+
 ### API Versioning
 - APIs will use the major version at the URL level. For example, an API with a version of 1.2.1 would use the following URL:
   - URL: https://example-api.com/v1/products
-- Minor and patch versions are not sent in a request header. The full version (for example, 1.2.1) is documented in the specification's `info.version` field.
+- Each major version has its own URL, so two major versions can run side by side.
+- Minor and patch versions **must not** appear in the URL and are not sent in a request header. Minor versions of one major version work together, so a caller does not need to say which one it implements. The full version (for example, 1.2.1) is documented in the specification's `info.version` field.
 
 Individual firms decide the versions they will support. Firms can support multiple versions if they choose.
 
-**Note: The standard will be effective going forward to include the full version in the header.  All existing API's will be updated before 12/31/2026.**
+### Compatibility rules
+
+These rules are what make the minor-version promise hold. They apply to OpenAPI specifications.
+
+Schemas
+- Every object a payload can contain is described by a closed schema (see [Style Conventions](#style-conventions)).
+- Each schema has a strict reading and a lenient reading. The strict reading is the schema as published. The lenient reading is the same schema with property closure removed at every object level, including nested and referenced schemas.
+- A working group may publish a lenient copy of a specification for convenience. It **must** be generated from the published schema so the two cannot drift apart.
+
+Senders
+- Every payload an implementation sends **must** conform to the strict reading of the schemas for the specification version it implements. Implementers may guarantee this through runtime validation or through generated code.
+- Implementations **must not** send properties the specification does not define, except within an `extensions` object the specification declares or an object it defines as open-ended.
+
+Receivers
+- A receiver **must** validate every payload it receives against the lenient reading of its version's schemas, so it accepts and ignores unrecognized properties at every object level.
+- An unrecognized property **must not**, by itself, cause a payload to be rejected, and **must** have no effect on how the receiver processes the payload.
+- A receiver **must** enforce every other constraint of the lenient reading, including data types, required properties, and enum values.
+- A receiver **may** ignore the contents of an `extensions` object it has not agreed to with the sender.
+- A server **must** ignore query parameters it does not recognize.
+- A caller **must** handle a response status it does not recognize as the generic status of its class (for example, an unrecognized `4xx` as `400`).
+
+The result: a sender on version 2.5 can include a property added in 2.4, and a receiver on 2.3 ignores it. A sender's mistakes, such as a misspelled property or a stray internal field, are caught where they originate.
+
+Strict or lenient depends on which way a message travels. At a single operation such as `POST /v1/products`, both partners apply both readings:
+
+| Message | Caller reads it | Server reads it |
+|---------|-----------------|-----------------|
+| Request | Strict (it is sending) | Lenient (it is receiving) |
+| Response | Lenient (it is receiving) | Strict (it is sending) |
+
+A shared component can appear in both the request and the response, so the same schema is read strictly and leniently at the same operation.
+
+> **Note on existing specifications**: The rules in [Choosing the version level](#choosing-the-version-level) apply to every revision published from now on. Closing the schemas of a published specification, or adding discriminators to it, is itself a breaking change, so an existing specification adopts closed schemas (including the closed `Error` and `ValidationError`), discriminators, and the sender and receiver rules in its next major version. Until then, a minor revision that adds an optional property relies, as it does today, on receivers tolerating properties they do not recognize, and receivers of existing specifications **should** ignore them. New specifications follow all of these rules from their first version.
 
 ### Messaging Versioning
 
@@ -494,6 +623,8 @@ Messaging standards apply Semantic Versioning through two levels of versioning t
 This ensures safe evolution of event contracts, consumer protection from breaking changes, and scalable governance across domains.
 
 **Messaging specs should include both the topic and payload versions in each definition**
+
+The rules in [Choosing the version level](#choosing-the-version-level) and [Compatibility rules](#compatibility-rules) apply to OpenAPI specifications. They do not yet apply to messaging specifications.
 
 #### Topic (Taxonomy) Versioning
 
@@ -571,10 +702,7 @@ API definitions will utilize [OpenAPI 3.1.X](https://swagger.io/specification/) 
 Git tags and GitHub releases mark specific points in the project’s history as official, shareable versions.  
 They provide a clear, immutable reference for users and automation tools to download or deploy a stable build.
 
-Follow **Semantic Versioning (MAJOR.MINOR.PATCH)** as outlined above, e.g. `v1.2.3`  
-- **MAJOR**: breaking changes  
-- **MINOR**: new features  
-- **PATCH**: bug fixes  
+Follow **Semantic Versioning (MAJOR.MINOR.PATCH)** as defined in [Versioning](#versioning), e.g. `v1.2.3`  
 - Optional pre-release suffixes: `-rc.1`, `-beta`
 
 ### Tagging
@@ -630,8 +758,9 @@ See [Validating Specifications](docs/CONTRIBUTING.md#validating-specifications) 
 ### Extending the specification
 
 - The focus of the standard specification is to specify the data structures and how they are used in API requests and responses to ensure consistency across implementations. 
-- When implementing the specification, parties are free to add custom fields, headers, and data to existing definitions at their own risk.
-- It is strongly recommended that implementers avoid modifying the data structures. 
+- Implementers **must not** add custom fields to the data structures a specification defines, or otherwise modify them (see [Compatibility rules](#compatibility-rules)).
+- Fields that trading partners agree on between themselves go in an `extensions` property. A working group chooses which objects carry one and declares it there as an optional property whose schema is `type: object` and is left open. A sender may use `extensions` only on objects where the specification declares it.
+- The contents of `extensions` are agreed between the sending and receiving firms and are outside the standard. A receiver may ignore contents it has not agreed to with the sender.
 - It is recommend that custom headers be used to facilitate exchange of request meta-data that allows the receiver to process the request correctly or for tracking purposes. - Example: a service provider may require that distributors include sourceFirmId and targetFirmId and correlationId header fields to facilitate transmission of the data to downstream carriers that would not necessarily be required in direct API integration between distributor and carrier.
 
 ### Authentication
