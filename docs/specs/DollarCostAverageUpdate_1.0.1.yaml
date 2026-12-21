@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Dollar Cost Average Service
-  version: 1.0.0
+  version: 1.0.1
   description: API to update Dollar Cost Average (DCA) transactions.
 
 paths:
@@ -26,7 +26,7 @@ paths:
             examples:
               DCA_Update_Example:
                 value:
-                  effectiveDate: 2026-06-15
+                  effectiveDate: "2026-06-15"
                   nsccParticipantId: "NSCC998877"
                   cusip: "123AB4567"
                   actionIndicator: "O"
@@ -34,12 +34,12 @@ paths:
                     productCode: "DCA-001"
                     arrangementType: "DOLLAR_COST_AVERAGE"
                     arrangementSubType: "STANDARD_DCA"
-                    startDate: 2026-06-15
-                    endDate: 2030-06-15
+                    startDate: "2026-06-15"
+                    endDate: "2030-06-15"
                     sourceTransferAmountType: "AMOUNT"
                     destinationTransferAmountType: "AMOUNT"
                     frequency: "MONTHLY"
-                    nextTransactionDate: 2026-07-15
+                    nextTransactionDate: "2026-07-15"
                   funds:
                     transferFromFunds:
                       - fundId: "SRC-FUND-001"
@@ -71,7 +71,7 @@ paths:
               DCA_Cancel_Example:
                 summary: Cancel an existing DCA arrangement
                 value:
-                  effectiveDate: 2026-08-01
+                  effectiveDate: "2026-08-01"
                   nsccParticipantId: "NSCC998877"
                   cusip: "123AB4567"
                   actionIndicator: "C"
@@ -79,12 +79,12 @@ paths:
                     productCode: "DCA-001"
                     arrangementType: "DOLLAR_COST_AVERAGE"
                     arrangementSubType: "STANDARD_DCA"
-                    startDate: 2026-06-15
-                    endDate: 2030-06-15
+                    startDate: "2026-06-15"
+                    endDate: "2030-06-15"
                     sourceTransferAmountType: "AMOUNT"
                     destinationTransferAmountType: "AMOUNT"
                     frequency: "MONTHLY"
-                    nextTransactionDate: 2026-09-15
+                    nextTransactionDate: "2026-09-15"
                   funds:
                     transferFromFunds:
                       - fundId: "SRC-FUND-001"
