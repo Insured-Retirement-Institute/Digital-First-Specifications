@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Systematic Investment Service
-  version: 1.0.0
+  version: 1.0.1
   description: API to submit Systematic Investment transactions.
 
 paths:
@@ -25,7 +25,7 @@ paths:
             examples:
               SystematicInvestment_Submit_Example_Full:
                 value:
-                  effectiveDate: 2026-06-15
+                  effectiveDate: "2026-06-15"
                   externalArrangementId: "SystematicInvestment-EXT-20260615-001"
                   nsccParticipantId: "NSCC998877"
                   cusip: "123AB4567"
@@ -34,8 +34,8 @@ paths:
                     productCode: "SystematicInvestment-001"
                     arrangementType: "SYSTEMATIC_INVESTMENT"
                     arrangementSubType: "STANDARD_AUTO_PAY"
-                    startDate: 2026-06-15
-                    endDate: 2030-06-15
+                    startDate: "2026-06-15"
+                    endDate: "2030-06-15"
                     destinationTransferAmountType: "AMOUNT"
                     frequency: "MONTHLY"
                   funds:
