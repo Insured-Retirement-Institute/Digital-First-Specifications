@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Systematic Investment Service
-  version: 1.0.0
+  version: 1.0.1
   description: API to update Systematic Investment transactions.
 
 paths:
@@ -26,7 +26,7 @@ paths:
             examples:
               SystematicInvestment_Update_Example_Full:
                 value:
-                  effectiveDate: 2026-06-15
+                  effectiveDate: "2026-06-15"
                   nsccParticipantId: "NSCC998877"
                   cusip: "123AB4567"
                   actionIndicator: "O"
@@ -34,11 +34,11 @@ paths:
                     productCode: "SystematicInvestment-001"
                     arrangementType: "SYSTEMATIC_INVESTMENT"
                     arrangementSubType: "STANDARD_AUTO_PAY"
-                    startDate: 2026-06-15
-                    endDate: 2030-06-15
+                    startDate: "2026-06-15"
+                    endDate: "2030-06-15"
                     destinationTransferAmountType: "AMOUNT"
                     frequency: "MONTHLY"
-                    nextTransactionDate: 2026-07-15
+                    nextTransactionDate: "2026-07-15"
                   funds:
                     transferToFunds:
                       - fundId: "DST-FUND-101"
@@ -65,7 +65,7 @@ paths:
               SystematicInvestment_Cancel_Example:
                 summary: Cancel an existing Systematic Investment arrangement
                 value:
-                  effectiveDate: 2026-08-01
+                  effectiveDate: "2026-08-01"
                   nsccParticipantId: "NSCC998877"
                   cusip: "123AB4567"
                   actionIndicator: "C"
@@ -73,11 +73,11 @@ paths:
                     productCode: "SystematicInvestment-001"
                     arrangementType: "SYSTEMATIC_INVESTMENT"
                     arrangementSubType: "STANDARD_AUTO_PAY"
-                    startDate: 2026-06-15
-                    endDate: 2030-06-15
+                    startDate: "2026-06-15"
+                    endDate: "2030-06-15"
                     destinationTransferAmountType: "AMOUNT"
                     frequency: "MONTHLY"
-                    nextTransactionDate: 2026-08-15
+                    nextTransactionDate: "2026-08-15"
                   funds:
                     transferToFunds:
                       - fundId: "DST-FUND-101"
