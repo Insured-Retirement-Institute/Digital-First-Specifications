@@ -1,44 +1,49 @@
 openapi: 3.1.0
 info:
-  title: Systematic Investment Service
-  version: 1.0.0
-  description: API to submit Systematic Investment transactions.
+  title: Dollar Cost Average Service
+  version: 1.0.1
+  description: API to update Dollar Cost Average (DCA) transactions.
 
 paths:
-  /v2/policies/{policyNumber}/arrangements/systematic-investment:
-    post:
-      operationId: submitSystematicInvestment
+  /v3/policies/{policyNumber}/arrangements/dollar-cost-average/{arrangementId}:
+    put:
+      operationId: updateDCA
       description: |
-        Submit a new Systematic Investment arrangement against the identified policy.
+        Update a DCA arrangement against the identified policy.
       tags:
-        - Systematic Investment
+        - Dollar Cost Average
       parameters:
         - $ref: '#/components/parameters/PolicyNumber'
         - $ref: '#/components/parameters/CorrelationId'
         - $ref: '#/components/parameters/AssociatedFirmId'
+        - $ref: '#/components/parameters/ArrangementId'
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/SubmitSystematicInvestmentRequest'
+              $ref: '#/components/schemas/UpdateDCARequest'
             examples:
-              SystematicInvestment_Submit_Example_Full:
+              DCA_Update_Example:
                 value:
-                  effectiveDate: 2026-06-15
-                  externalArrangementId: "SystematicInvestment-EXT-20260615-001"
+                  effectiveDate: "2026-06-15"
                   nsccParticipantId: "NSCC998877"
                   cusip: "123AB4567"
-                  actionIndicator: "N"
+                  actionIndicator: "O"
                   arrangement:
-                    productCode: "SystematicInvestment-001"
-                    arrangementType: "SYSTEMATIC_INVESTMENT"
-                    arrangementSubType: "STANDARD_AUTO_PAY"
-                    startDate: 2026-06-15
-                    endDate: 2030-06-15
+                    productCode: "DCA-001"
+                    arrangementType: "DOLLAR_COST_AVERAGE"
+                    arrangementSubType: "STANDARD_DCA"
+                    startDate: "2026-06-15"
+                    endDate: "2030-06-15"
+                    sourceTransferAmountType: "AMOUNT"
                     destinationTransferAmountType: "AMOUNT"
                     frequency: "MONTHLY"
+                    nextTransactionDate: "2026-07-15"
                   funds:
+                    transferFromFunds:
+                      - fundId: "SRC-FUND-001"
+                        requestedAmount: 600.00
                     transferToFunds:
                       - fundId: "DST-FUND-101"
                         requestedAmount: 600.00
@@ -47,12 +52,14 @@ paths:
                     auditTotal: 1000.00
                     correlationGuid: "123e4567-e89b-12d3-a456-426614174000"
                     correlationIdState: "INITIAL_USAGE"
-                  payer:
-                    type: INDIVIDUAL
-                    firstName: "John"
-                    middleName: "A"
-                    lastName: "Doe"
-                    taxId: "123456789"
+                  parties:
+                    - type: "INDIVIDUAL"
+                      firstName: "John"
+                      middleName: "A"
+                      lastName: "Doe"
+                      taxId: "123456789"
+                      relationships:
+                        - OWNER
                   producer:
                     producerNumber: "456789"
                     npn: "123456"
@@ -61,16 +68,47 @@ paths:
                     - documentControlNumber: "10001"
                       name: "Original Application"
                       number: "APP-2025-01"
-
+              DCA_Cancel_Example:
+                summary: Cancel an existing DCA arrangement
+                value:
+                  effectiveDate: "2026-08-01"
+                  nsccParticipantId: "NSCC998877"
+                  cusip: "123AB4567"
+                  actionIndicator: "C"
+                  arrangement:
+                    productCode: "DCA-001"
+                    arrangementType: "DOLLAR_COST_AVERAGE"
+                    arrangementSubType: "STANDARD_DCA"
+                    startDate: "2026-06-15"
+                    endDate: "2030-06-15"
+                    sourceTransferAmountType: "AMOUNT"
+                    destinationTransferAmountType: "AMOUNT"
+                    frequency: "MONTHLY"
+                    nextTransactionDate: "2026-09-15"
+                  funds:
+                    transferFromFunds:
+                      - fundId: "SRC-FUND-001"
+                        requestedAmount: 600.00
+                    transferToFunds:
+                      - fundId: "DST-FUND-101"
+                        requestedAmount: 600.00
+                  producer:
+                    producerNumber: "456789"
+                    npn: "123456"
+                    crdNumber: "654321"
+                  forms:
+                    - documentControlNumber: "10001"
+                      name: "Original Application"
+                      number: "APP-2025-01"
       responses:
-        '201':
+        '202':
           description: |
-            Created — SystematicInvestment arrangement request accepted for processing.
+            Accepted — request accepted for processing.
           headers:
             Location:
               description: >
-                URL of the created arrangement resource.
-                Format: /v2/policies/{policyNumber}/arrangement-requests/{requestId}
+                URL of the arrangement-request resource created to track this update; poll it with getArrangementRequest for the processing outcome
+                Format: /v3/policies/{policyNumber}/arrangement-requests/{requestId}
               schema:
                 type: string
                 format: uri
@@ -79,7 +117,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SystematicInvestmentResponse'
+                $ref: '#/components/schemas/DCAResponse'
         '400': { $ref: '#/components/responses/BadRequestError' }
         '401': { $ref: '#/components/responses/UnauthorizedError' }
         '403': { $ref: '#/components/responses/ForbiddenError' }
@@ -96,13 +134,15 @@ paths:
         '503': { $ref: '#/components/responses/ServiceUnavailableError' }
         '504': { $ref: '#/components/responses/GatewayTimeoutError' }
 
-  /v2/policies/{policyNumber}/arrangement-requests/{requestId}:
+  /v3/policies/{policyNumber}/arrangement-requests/{requestId}:
     get:
       operationId: getArrangementRequest
       tags:
         - Arrangement Request Lifecycle
       description: >
-        Retrieve the current processing status of a previously submitted arrangement request. This endpoint allows clients to poll for status updates until the transaction reaches a final outcome.
+        Retrieve the current processing status of a previously updated
+        arrangement request. This endpoint allows clients to poll for
+        status updates until the transaction reaches a final outcome.
       parameters:
         - $ref: '#/components/parameters/PolicyNumber'
         - name: requestId
@@ -302,19 +342,28 @@ components:
         type: string
         minLength: 1
         maxLength: 65
-
+    ArrangementId:
+      name: arrangementId
+      in: path
+      required: true
+      description: >
+        Identifier (defined by the source system) used enables the system to determine whether an arrangement already exists and supports subsequent updates, modifications, or termination of that arrangement.
+      schema:  
+          type: string
+          minLength: 1
+          maxLength: 100
   schemas:
-    SubmitSystematicInvestmentRequest:
+    UpdateDCARequest:
       type: object
       description: >
-        Represents a request to establish a new Systematic Investment arrangement on a policy.
+        Represents a request to update or cancel an existing Dollar Cost Average (DCA) arrangement on a policy.
       required:
         - effectiveDate
-        - externalArrangementId
         - actionIndicator
+        - funds
         - nsccParticipantId
-        - producer
         - arrangement
+        - producer
       properties:
         effectiveDate:
           type: string
@@ -326,11 +375,6 @@ components:
           description: >
             Unique identifier assigned to the submitting firm or participant within the NSCC network for transaction routing and processing.
           maxLength: 100
-        externalArrangementId:
-          type: string
-          description: >
-            Identifier (defined by the source system) used enables the system to determine whether an arrangement already exists and supports subsequent updates, modifications, or termination of that arrangement.
-          maxLength: 100
         cusip:
           type: string
           description: >
@@ -340,24 +384,19 @@ components:
           pattern: '^[A-Z0-9]{1,9}$'
         actionIndicator:
           type: string
-          const: N
+          enum: [O, C]
           description: >
             Action to perform on the arrangement.
-            N = New arrangement submission.
+            O = Update or override an existing arrangement.
+            C = Cancel an existing arrangement.
         arrangement:
-          description: > 
+          description: >
             Defines the transaction configuration, including schedule frequency and how transfers are executed over time.
           allOf:
-           - $ref: '#/components/schemas/Arrangement'
+            - $ref: '#/components/schemas/Arrangement'
         funds:
           description: >
-            Identifies the destination fund allocations that participate in the
-            Systematic Investment arrangement.
-
-            Fund allocations are required when arrangement.destinationTransferAmountType is AMOUNT or PERCENT.
-            For STANDING_ALLOCATION, PRO_RATA_VARIABLE_FUNDS, and PRO_RATA_ALL_FUNDS, destination allocations are derived from existing policy allocations and the funds object must not be supplied.
-            When destinationTransferAmountType is AMOUNT, each fund entry must provide requestedAmount.
-            When destinationTransferAmountType is PERCENT, each fund entry must provide requestedPercentage.
+            Defines the movement of value between source and destination funds.
           allOf:
             - $ref: '#/components/schemas/Funds'
         auditTransSummation:
@@ -365,11 +404,12 @@ components:
             Summary information used to audit one or more transactions.
           allOf:
             - $ref: '#/components/schemas/AuditTransSummation'
-        payer:
-          description: > 
-            Identifies the individual or entity responsible for providing funds for the Systematic Investment arrangement.
-          allOf:
-            - $ref: '#/components/schemas/Payer'
+        parties:
+          description: >
+            Schema for parties data.
+          type: array
+          items:
+            $ref: '#/components/schemas/Party'
         producer:
           description: >
             Information about the producer submitting the request.
@@ -384,34 +424,56 @@ components:
             $ref: "#/components/schemas/FormItem"
       allOf:
         - if:
-            properties:
-              arrangement:
-                properties:
-                  destinationTransferAmountType:
-                    enum:
-                      - AMOUNT
-                      - PERCENT
-          then:
             required:
-              - funds
-
-        - if:
+              - arrangement
             properties:
               arrangement:
+                required:
+                  - sourceTransferAmountType
                 properties:
-                  destinationTransferAmountType:
-                    enum:
-                      - STANDING_ALLOCATION
-                      - PRO_RATA_VARIABLE_FUNDS
-                      - PRO_RATA_ALL_FUNDS
+                  sourceTransferAmountType:
+                    const: AMOUNT
           then:
-            not:
-              required:
-                - funds
+            properties:
+              funds:
+                properties:
+                  transferFromFunds:
+                    items:
+                      required:
+                        - requestedAmount
+                      not:
+                        required:
+                          - requestedPercentage
 
         - if:
+            required:
+              - arrangement
             properties:
               arrangement:
+                required:
+                  - sourceTransferAmountType
+                properties:
+                  sourceTransferAmountType:
+                    const: PERCENT
+          then:
+            properties:
+              funds:
+                properties:
+                  transferFromFunds:
+                    items:
+                      required:
+                        - requestedPercentage
+                      not:
+                        required:
+                          - requestedAmount
+
+        - if:
+            required:
+              - arrangement
+            properties:
+              arrangement:
+                required:
+                  - destinationTransferAmountType
                 properties:
                   destinationTransferAmountType:
                     const: AMOUNT
@@ -428,8 +490,12 @@ components:
                           - requestedPercentage
 
         - if:
+            required:
+              - arrangement
             properties:
               arrangement:
+                required:
+                  - destinationTransferAmountType
                 properties:
                   destinationTransferAmountType:
                     const: PERCENT
@@ -444,6 +510,7 @@ components:
                       not:
                         required:
                           - requestedAmount
+
     Arrangement:
       type: object
       description: >
@@ -452,8 +519,8 @@ components:
         - productCode
         - arrangementType
         - frequency
-        - startDate
         - destinationTransferAmountType
+        - sourceTransferAmountType
       properties:
         productCode:
           type: string
@@ -463,46 +530,69 @@ components:
         arrangementType:
           type: string
           description: >
-            Specifies the arrangement type. Only SYSTEMATIC_INVESTMENT is supported.
-          const: SYSTEMATIC_INVESTMENT
+            Specifies the arrangement type. Only DOLLAR_COST_AVERAGE is supported.
+          const: DOLLAR_COST_AVERAGE
         arrangementSubType:
           type: string
-          description: > 
-            Specifies the subtype of the arrangement.
-          const: STANDARD_AUTO_PAY
+          description: >
+            Specifies the subtype of the DCA arrangement. Only DCA-related subtypes are supported.
+          enum: [STANDARD_DCA, SPECIAL_DCA, EARNINGS_PLUS_PRINCIPAL_DCA]
         startDate:
           type: string
-          description: > 
+          description: >
             The date the arrangement should start.
           format: date
         endDate:
           type: string
-          format: date
           description: >
             The date the arrangement should end.
+          format: date
+        sourceTransferAmountType:
+          type: string
+          description: >
+            Indicates how Transfer amount is defined for the arrangement source. Can be defined as a fixed amount (AMOUNT), a percentage of fund value (PERCENT).
+          enum:
+            - AMOUNT
+            - PERCENT
         destinationTransferAmountType:
           type: string
-          description: > 
-            Indicates how the transfer amount is allocated to destination funds.
-          enum: [AMOUNT, PERCENT, STANDING_ALLOCATION, PRO_RATA_VARIABLE_FUNDS, PRO_RATA_ALL_FUNDS]
+          description: >
+            Indicates how the transfer amount is allocated to destination funds. Supports fixed amount (AMOUNT), percentage-based allocation (PERCENT).
+          enum:
+            - AMOUNT
+            - PERCENT
         frequency:
           type: string
-          description: > 
-            Indicates how often the arrangement executes.
+          description: >
+            Indicates how often the DCA executes
           enum: [DAILY, EVERY_TWO_WEEKS, MONTHLY, SEMI_ANNUAL, QUARTERLY, ANNUAL]
+        nextTransactionDate:
+          type: string
+          description: >
+            Indicates the next scheduled execution date of the DCA transaction.
+          format: date
 
     Funds:
       type: object
       description: >
-        Identifies the destination fund allocations that participate in the arrangement.
+        Identifies the source and destination fund allocations that participate in the Dollar Cost Average arrangement.
+        The amount or percentage fields required within each fund are determined by arrangement.sourceTransferAmountType and arrangement.destinationTransferAmountType.
         When a transfer amount type is AMOUNT, the corresponding fund entries must provide requestedAmount.
         When a transfer amount type is PERCENT, the corresponding fund entries must provide requestedPercentage.
       required:
+        - transferFromFunds
         - transferToFunds
       properties:
+        transferFromFunds:
+          type: array
+          description: >
+            List of funds or fund segments from which value is moved.
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/FundItem'
         transferToFunds:
           type: array
-          description: > 
+          description: >
             List of funds or fund segments to which value is moved.
           minItems: 1
           items:
@@ -511,28 +601,28 @@ components:
     FundItem:
       type: object
       description: >
-        Represents a single destination fund participating in the arrangement.
-        Exactly one of requestedAmount or requestedPercentage must be supplied.
-        requestedAmount is used when arrangement.destinationTransferAmountType is AMOUNT.
-        requestedPercentage is used when arrangement.destinationTransferAmountType is PERCENT.
+          Represents a single source or destination fund participating in the Dollar Cost Average arrangement.
+          Exactly one of requestedAmount or requestedPercentage must be supplied.
+          requestedAmount is used when the corresponding transfer amount type is AMOUNT.
+          requestedPercentage is used when the corresponding transfer amount type is PERCENT.
       required:
         - fundId
       properties:
         fundId:
           type: string
-          description: > 
+          description: >
             Unique identifier of the fund associated with the transaction.
           maxLength: 100
         requestedAmount:
           type: number
-          description: > 
+          description: >
             Specified amount associated with the fund allocation.
             Must not be provided when the corresponding transfer amount type is PERCENT.
           minimum: 0
           maximum: 9999999999.99
         requestedPercentage:
           type: number
-          description: > 
+          description: >
             Specified percentage associated with the fund allocation.
             Must not be provided when the corresponding transfer amount type is AMOUNT.
           minimum: 0
@@ -541,6 +631,7 @@ components:
         - required: [requestedAmount]
           not:
             required: [requestedPercentage]
+
         - required: [requestedPercentage]
           not:
             required: [requestedAmount]
@@ -597,226 +688,105 @@ components:
             The Central Registration Depository (CRD) number assigned by FINRA to identify the financial professional.
           maxLength: 100
 
-    Payer:
+    Party:
       type: object
       description: |
-        The individual or entity responsible for providing the funds for the systematic investment arrangement.
+        The parties object represents the policy parties relevant to the arrangement (owners, annuitants, beneficiaries, etc.), along with their identity, relationship.
       anyOf:
-        - $ref: '#/components/schemas/IndividualPayer'
-        - $ref: '#/components/schemas/EntityPayer'          
+        - $ref: '#/components/schemas/IndividualParty'
+        - $ref: '#/components/schemas/EntityParty'
 
-    PayerExtension:
-      type: object
-      description: |
-        Bank and address details for the systematic investment arrangement.
-      properties:
-          bank:
-            $ref: '#/components/schemas/Bank'
-          address:
-            $ref: '#/components/schemas/Address'
-
-    IndividualPayer:
-      description: Schema for individual payer data.
+    IndividualParty:
+      description: Schema for individual party data.
       type: object
       allOf:
         - $ref: '#/components/schemas/IndividualIdentity'
-        - $ref: '#/components/schemas/PayerExtension'
+        - $ref: '#/components/schemas/PartyRelationship'
 
-    EntityPayer:
-      description: Schema for entity payer data
+    EntityParty:
+      description: Schema for entity party data.
       type: object
       allOf:
         - $ref: '#/components/schemas/EntityIdentity'
-        - $ref: '#/components/schemas/PayerExtension'
+        - $ref: '#/components/schemas/PartyRelationship'
 
     IndividualIdentity:
-      description: >
-        Schema for individual identity information.
-      required: [firstName, lastName, taxId,type]
+      description: Schema for individual identity data.
+      required: [firstName, lastName, taxId, type]
       type: object
       properties:
         type:
           type: string
-          description: > 
-            Indicates whether  the payer is an individual or Entity.
+          description: >
+            Indicates whether the party is an individual or an entity.
           const: INDIVIDUAL
         firstName:
           type: string
-          description: > 
-            First name of the payer.
+          description: >
+            First name of the individual.
           minLength: 1
           maxLength: 105
           pattern: '^[a-zA-Z0-9=()*@#\s.,''_/~%$!();:&"®`\\?\-]{1,105}$'
         middleName:
           type: string
-          description: > 
-            Middle name of the payer.
+          description: >
+            The middle name of the individual.
           minLength: 1
           maxLength: 105
           pattern: '^[a-zA-Z0-9=()*@#\s.,''_/~%$!();:&"®`\\?\-]{1,105}$'
         lastName:
           type: string
-          description: > 
-            Last name of the payer.
+          description: >
+            The last name of the individual.
           minLength: 1
           maxLength: 105
           pattern: '^[a-zA-Z0-9=()*@#\s.,''_/~%$!();:&"®`\\?\-]{1,105}$'
         taxId:
           type: string
-          description: > 
-            Tax Identification Number of the payer.
+          description: >
+            Party's tax identification number.
           maxLength: 9
 
     EntityIdentity:
-      description: >
-        Schema for entity identity information.
+      description: Schema for entity identity data.
       type: object
       required: [type, name, taxId]
       properties:
         type:
           type: string
-          description: > 
-            Indicates whether  the payer is an individual or Entity.
+          description: >
+            Indicates whether the party is an individual or an entity.
           const: ENTITY
         name:
           type: string
-          description: > 
-            Legal name of the payer entity.
+          description: >
+            Entity name of the party.
           minLength: 1
           maxLength: 180
           pattern: '^[\w=()*@#\s.,''\/~%$!;:&"®`\\?\-]{1,180}$'
         taxId:
           type: string
-          description: > 
-            Tax Identification Number of the payer.
+          description: >
+            Party's tax identification number.
           maxLength: 9
+
+    PartyRelationship:
+      description: Schema for party relationship data.
+      type: object
+      required: [relationships]
+      properties:
+        relationships:
+          type: array
+          description: >
+            Relationship(s) this party has to the policy.
+          minItems: 1
+          maxItems: 2
+          items:
+            type: string
+            enum: [OWNER, JOINT_OWNER, ANNUITANT, JOINT_ANNUITANT, PRIMARY_BENEFICIARY, CONTINGENT_BENEFICIARY]
     
-    Address:
-      type: object
-      description: >
-        Physical or mailing address details.
-      properties:
-        addressId:
-          type: string
-          description: > 
-            Unique identifier for the address.
-          maxLength: 100
-        addressType:
-          type: string
-          description: > 
-            Type of address associated with the payer.
-          enum: [RESIDENCE, BUSINESS, PO_BOX_SEASONAL, APO, DPO, FPO]
-          maxLength: 30
-        addressLine1:
-          type: string
-          description: > 
-            First line of the address.
-          maxLength: 100
-        addressLine2:
-          type: string
-          description: > 
-            Second line of the address.
-          maxLength: 100
-        addressLine3:
-          type: string
-          description: > 
-            Third line of the address.
-          maxLength: 100
-        addressLine4:
-          type: string
-          description: > 
-            Fourth line of the address.
-          maxLength: 100
-        addressLine5:
-          type: string
-          description: > 
-            Fifth line of the address.
-          maxLength: 100
-        city:
-          type: string
-          description: > 
-            City name.
-          maxLength: 100
-        state:
-          type: string
-          description: > 
-            State or province code.
-          maxLength: 2
-          pattern: "^[A-Z]{2}$"
-        zipCode:
-          type: string
-          description: > 
-            ZIP or postal code.
-          maxLength: 10
-          pattern: "^[0-9A-Za-z -]{3,10}$"
-        zipCodeExtension:
-          type: string
-          description: > 
-            ZIP code extension.
-          maxLength: 4
-          pattern: "^[0-9A-Za-z]{1,4}$"
-        country:
-          type: string
-          description: > 
-            Country code.
-          maxLength: 2
-          pattern: "^[A-Z]{2}$"
-      required:
-        - addressType
-        - addressLine1
-        - city
-        - state
-        - zipCode
-
-    Bank:
-      type: object
-      description: Financial institution details.
-      properties:
-        bankId:
-          type: string
-          description: > 
-            Identifier of the bank account record.
-          maxLength: 100
-        nameOnAccount:
-          type: string
-          description: > 
-            Name registered on the bank account.
-          maxLength: 100
-        accountStatus:
-          type: string
-          description: > 
-            Current status of the bank account.
-          enum: [ACTIVE_BANK_ACCOUNT, TERMINATED_BANK_ACCOUNT]
-        accountType:
-          type: string
-          description: > 
-            Type of bank account used for funding.
-          enum: [CHECKING, SAVINGS, CREDIT_CARD_ACCOUNT, DEBIT_CARD_ACCOUNT, BROKERAGE_ACCOUNT, CERTIFICATE_OF_DEPOSIT_ACCOUNT]
-        accountNumber:
-          type: string
-          description: > 
-            Bank account number used for funding transactions.
-          maxLength: 17
-          pattern: '^\d{4,17}$'
-        routingNumber:
-          type: string
-          description: > 
-            Routing number of the financial institution.
-          maxLength: 9
-          pattern: '^\d{9}$'
-        branchName:
-          type: string
-          description: > 
-            Name of the bank branch.
-          maxLength: 100
-      required:
-        - nameOnAccount
-        - accountType
-        - accountNumber
-        - routingNumber
-
-    SystematicInvestmentResponse:
-      description: Synchronous Day-1 response to a SystematicInvestment submission.
+    DCAResponse:
+      description: Synchronous Day-1 response to a DCA update request.
       type: object
       required:
         - status
@@ -824,20 +794,20 @@ components:
       properties:
         requestId:
           description: >
-           Server-assigned identifier for the arrangement request. Used to correlate the Day-1 request with the Day-2 confirmation.
+            Server-assigned identifier for the arrangement request. Used to correlate the Day-1 request with the Day-2 confirmation.
           type: string
         status:
           description: Synchronous-tier outcome.
           type: string
-          const: CREATED
+          const: ACCEPTED
         message:
           description: Optional informational message related to request submission.
           type: string
         effectiveDate:
-          type: string
-          format: date
-          description: >
-            When the transaction was originally scheduled or expected to happen, can be a non-business day.
+            type: string
+            description: >
+              When the transaction was originally scheduled or expected to happen, can be a non-business day.
+            format: date
 
     Day2ArrangementConfirmationEvent:
       x-event-mesh:
@@ -845,7 +815,8 @@ components:
         topicPattern: "{root}/ift/v1/{eventType}/{status}/{transactionType}/{firm}"
         deliveryModel: topic-subscription
         note: >
-          Delivered over a message broker via topic subscription, not an HTTP callback.
+          Delivered over a message broker via topic subscription, not an HTTP
+          callback.
       type: object
       description: >
           Canonical Day-2 arrangement confirmation event published to the enterprise event mesh after an arrangement transaction completes processing.
@@ -908,9 +879,9 @@ components:
           description: >
             High-level classification of the transaction that completed processing. For example, SUBMIT_* indicates creation of a new arrangement and UPDATE_* indicates modification of an existing arrangement. CANCEL_* indicates cancellation of an existing arrangement.
           enum:
-            - SUBMIT_SYSTEMATIC_INVESTMENT
-            - UPDATE_SYSTEMATIC_INVESTMENT
-            - CANCEL_SYSTEMATIC_INVESTMENT
+            - SUBMIT_DOLLAR_COST_AVERAGE
+            - UPDATE_DOLLAR_COST_AVERAGE
+            - CANCEL_DOLLAR_COST_AVERAGE
         status:
           type: string
           description: >
@@ -1093,7 +1064,7 @@ components:
             type: string
             description: >
               Current status of the arrangement request.
-              This is the mapping status description-A Day-1 response of CREATED is reflected as IN_PROGRESS until processing completes. Upon completion, Day-2 statuses SUCCESS and SUCCESS_WITH_INFO are represented as polling status SUCCESS, while Day-2 status FAILURE is represented as polling status REJECTED.
+              This is the mapping status description-A Day-1 response of ACCEPTED is reflected as IN_PROGRESS until processing completes. Upon completion, Day-2 statuses SUCCESS and SUCCESS_WITH_INFO are represented as polling status SUCCESS, while Day-2 status FAILURE is represented as polling status REJECTED.
             enum: [IN_PROGRESS, SUCCESS, REJECTED]
           effectiveDate:
             type: string
